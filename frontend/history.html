@@ -325,11 +325,12 @@
     <script src="data/deeds_data.js?v=3593"></script>
     <script src="data/app_settings.js?v=3593"></script>
     <script src="data/carry_forward_data.js?v=20261104-cards-v2"></script>
-    <script src="app.js?v=20261118-staff"></script>
+    <script src="app.js?v=20261124-fix"></script>
     <script>
         let currentUser = null;
         let allDeeds = [];
         let viewStudentId = null;
+        let currentFilter = 'all'; // เดิมไม่ได้ประกาศไว้ → renderDeeds พังหลังลบ/แก้รายการ
 
         async function init() {
             currentUser = App.requireAuth(['student', 'teacher', 'admin']);
@@ -416,7 +417,7 @@
             const catId = parseInt(document.getElementById('cat-filter')?.value) || 0;
             let filtered = allDeeds;
             if (currentFilter !== 'all') filtered = filtered.filter(d => d.status === currentFilter);
-            if (catId) filtered = filtered.filter(d => d.categoryId === catId);
+            if (catId) filtered = filtered.filter(d => Number(d.categoryId) === catId);
             if (q) filtered = filtered.filter(d => {
                 const cat = App.getCategoryById(d.categoryId);
                 return cat.name.toLowerCase().includes(q) || (d.description || '').toLowerCase().includes(q);

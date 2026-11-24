@@ -243,6 +243,17 @@ function calculateCohortNo(studentId) {
 // ==================== APP CORE ====================
 const App = {
     // ---------- AUTH ----------
+    // deleteDeed / editDeed เรียกใช้สองตัวนี้ แต่เดิมไม่มีอยู่จริง → ลบ/แก้รายการที่อนุมัติแล้วพัง ("ไม่สามารถลบรายการได้")
+    getStudent(studentId) { return this.getStudentById(studentId); },
+    saveStudent(student) {
+        // อ็อบเจกต์จาก getStudentById เป็นตัวเดียวกับในรายชื่อที่โหลดไว้ แก้แล้วมีผลทันที — เก็บลงแคชเฉพาะถ้ามีแคชอยู่แล้ว
+        try {
+            if (student && typeof localStorage !== 'undefined' && localStorage.getItem('gooddeeds_cached_students') && Array.isArray(globalThis.STUDENTS_DATA)) {
+                localStorage.setItem('gooddeeds_cached_students', JSON.stringify(globalThis.STUDENTS_DATA));
+            }
+        } catch (_) {}
+    },
+
     getStudentById(studentId) {
         if (!studentId) return null;
         const clean = normalizeThaiDigits(String(studentId)).trim().replace(/^[^\d]*/, '').replace(/\s+/g, '');
@@ -1686,8 +1697,10 @@ const App = {
             document.body.appendChild(modalEl);
         }
 
-        const catOptions = (this.CATEGORIES || []).map(c => {
-            const isSel = (c.id === (deed.categoryId || deed.category_id)) ? 'selected' : '';
+        // CATEGORIES เป็นค่าคงที่ระดับไฟล์ ไม่ใช่ App.CATEGORIES (เดิมได้รายการว่าง → ช่องหมวดหมู่ขึ้น "No Options")
+        const catList = this.CATEGORIES || (typeof CATEGORIES !== 'undefined' ? CATEGORIES : []);
+        const catOptions = catList.map(c => {
+            const isSel = (Number(c.id) === Number(deed.categoryId || deed.category_id)) ? 'selected' : '';
             return `<option value="${c.id}" ${isSel}>${c.emoji} หมวด ${c.id}: ${c.name}</option>`;
         }).join('');
 
