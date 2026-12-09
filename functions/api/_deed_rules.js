@@ -11,7 +11,7 @@ export const RULES = {
   6: { name: 'ทำนุบำรุงศาสนสถาน', perEntry: 1, perYear: 4 },
   7: { name: 'ความดีทั่วไป/ช่วยเหลือครอบครัว', perEntry: 1, perTerm: 2, perYear: 4 },
   8: { name: 'กิจกรรมจงรักภักดีต่อสถาบัน', perYear: 8 },
-  9: { name: 'ชม. ที่สมควรได้รับ (บทบาทพิเศษ)', perTerm: 20, perYear: 40 },
+  9: { name: 'ชม. ที่สมควรได้รับ (บทบาทพิเศษ)', perTerm: 25, perYear: 50 },
 };
 
 const DAY = 86400000;

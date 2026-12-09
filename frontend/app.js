@@ -52,7 +52,7 @@ const CATEGORIES = [
     { id: 6, name: 'ทำนุบำรุงศาสนสถาน', emoji: '🙏', color: '#f59e0b', bg: 'rgba(245,158,11,0.1)', maxHours: 1, defaultHours: 1, maxPerYear: 4, ruleNote: 'บันทึกได้ไม่เกิน 1 ชม./ครั้ง และสะสมรวมไม่เกิน 4 ชม./ปีการศึกษา' },
     { id: 7, name: 'งานฟรีทั่วไป', emoji: '⭐', color: '#c9a227', bg: 'rgba(201,162,39,0.1)', maxHours: 1, defaultHours: 1, maxPerSemester: 2, maxPerYear: 4, ruleNote: 'งานฟรีทั่วไป/ช่วยผู้ปกครอง บันทึกได้ไม่เกิน 1 ชม./ครั้ง, ไม่เกิน 2 ชม./เทอม, ไม่เกิน 4 ชม./ปีการศึกษา' },
     { id: 8, name: 'กิจกรรมจงรักภักดีต่อสถาบัน', emoji: '👑', color: '#ec4899', bg: 'rgba(236,72,153,0.1)', maxHours: 8, defaultHours: 4, maxPerYear: 8, ruleNote: 'กิจกรรมเฉลิมพระเกียรติ/จิตอาสาพระราชทาน สูงสุดไม่เกิน 8 ชม./ปีการศึกษา' },
-    { id: 9, name: 'ชม. ที่สมควรได้รับ (บทบาทพิเศษ)', emoji: '🎖️', color: '#a855f7', bg: 'rgba(168,85,247,0.1)', maxHours: 20, defaultHours: 20, maxPerSemester: 20, maxPerYear: 40, ruleNote: 'นักเรียนปกครอง/แอดมิน/สารสนเทศ/ตัดต่อ/พยาบาล เทอมละ 20 ชม. (ปีละ 40 ชม.)' },
+    { id: 9, name: 'ชม. ที่สมควรได้รับ (บทบาทพิเศษ)', emoji: '🎖️', color: '#a855f7', bg: 'rgba(168,85,247,0.1)', maxHours: 25, defaultHours: 25, maxPerSemester: 25, maxPerYear: 50, ruleNote: 'นักเรียนปกครอง/แอดมิน/สารสนเทศ/ตัดต่อ/พยาบาล เทอมละ 25 ชม. (ปีละ 50 ชม.)' },
 ];
 
 if (typeof window !== 'undefined') window.CATEGORIES = CATEGORIES;
@@ -2138,12 +2138,12 @@ const App = {
             }
         }
 
-        // 6. หมวด 9: บทบาทพิเศษ (ไม่เกิน 20 ชม./เทอม)
+        // 6. หมวด 9: บทบาทพิเศษ (ไม่เกิน 25 ชม./เทอม)
         if (cat.id === 9) {
-            if (usage.semHours + hours > 20) {
+            if (usage.semHours + hours > 25) {
                 return {
                     valid: false,
-                    message: `⚠️ บทบาทพิเศษ บันทึกได้ไม่เกิน 20 ชม. ต่อภาคการศึกษา (เทอม ${usage.semester} บันทึกไปแล้ว ${usage.semHours} ชม.)`
+                    message: `⚠️ บทบาทพิเศษ บันทึกได้ไม่เกิน 25 ชม. ต่อภาคการศึกษา (เทอม ${usage.semester} บันทึกไปแล้ว ${usage.semHours} ชม.)`
                 };
             }
         }
