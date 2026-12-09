@@ -150,3 +150,32 @@ test('review_queue: แยกผิดกฎ / ควรดู / ปกติ �
   global.fetch = async () => new Response('[]');
   assert.strictEqual((await api.onRequestGet({ request: req('/api/review_queue'), env })).status, 403);
 });
+
+test('ผู้ดูอย่างเดียว (น.แอดมิน): เข้าได้และอ่านได้ แต่ลบ/แก้/อนุมัติทีมไม่ได้', async () => {
+  const g = await mod('_gateway.js');
+  const vt = await g.signStaffToken(env, { uid: UID, name: 'น.แอดมิน ทดสอบ', role: 'viewer' });
+  const st = await g.signStaffToken(env, { uid: UID, name: 'ครูทดสอบ' });
+  const h = (t) => req('/', { headers: { 'X-Staff-Token': t } });
+  assert.strictEqual((await g.staffOf(h(vt), env)).role, 'viewer');
+  assert.strictEqual(await g.staffWriterOf(h(vt), env), null);
+  assert.strictEqual((await g.staffWriterOf(h(st), env)).role, 'staff');
+  assert.strictEqual((await g.staffWriterOf(req('/', { headers: { 'X-Admin-Key': env.RUN_ADMIN_KEY } }), env)).by, 'key');
+
+  // staff_auth: สถานะ viewer ได้ token role=viewer
+  const api = await mod('staff_auth.js');
+  global.fetch = async (u, o = {}) => {
+    if (String(u).includes('api.line.me')) return new Response(JSON.stringify({ sub: UID, name: 'น.แอดมิน' }));
+    return new Response(JSON.stringify({ status: 'success', staff: { lineUserId: UID, name: 'น.แอดมิน', status: 'viewer' } }));
+  };
+  const r = await (await api.onRequestPost({ request: req('/api/staff_auth', { method: 'POST', body: JSON.stringify({ idToken: 'x' }) }), env })).json();
+  assert.strictEqual(r.status, 'success');
+  assert.strictEqual(r.role, 'viewer');
+  assert.strictEqual((await g.verifyStaffToken(env, r.token)).role, 'viewer');
+
+  // viewer ลบรายการ / ตั้งสิทธิ์ทีม ไม่ได้
+  const admin = await mod('deed_admin.js');
+  const del = await admin.onRequestPost({ request: req('/api/deed_admin', { method: 'POST', headers: { 'X-Staff-Token': vt }, body: JSON.stringify({ op: 'delete', studentId: SID, deedId: 'deed_01' }) }), env });
+  assert.strictEqual(del.status, 403);
+  const set = await api.onRequestPost({ request: req('/api/staff_auth', { method: 'POST', headers: { 'X-Staff-Token': vt }, body: JSON.stringify({ op: 'set', lineUserId: 'U' + 'b'.repeat(32), status: 'active' }) }), env });
+  assert.strictEqual(set.status, 403);
+});

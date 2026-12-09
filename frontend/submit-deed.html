@@ -356,6 +356,15 @@
                     </div>
                     <form id="deed-form" onsubmit="handleSubmit(event)">
 
+                    <!-- Standard activity presets (กิจกรรมมาตรฐาน: ชั่วโมงเท่ากันทุกคน) -->
+                    <div class="form-group" id="preset-group" style="display:none; margin-bottom: 20px;">
+                        <label class="form-label" for="preset-select">⚡ เลือกกิจกรรมมาตรฐาน (ถ้าไปกิจกรรมตามคำสั่ง)</label>
+                        <select class="form-input" id="preset-select" onchange="applyPreset(this.value)" style="padding: 12px; font-size: 1rem;">
+                            <option value="">— ไม่ใช่กิจกรรมมาตรฐาน (กรอกเอง) —</option>
+                        </select>
+                        <div id="preset-hint" style="font-size:0.8rem; color:var(--text-muted); margin-top:6px;">ระบบจะใส่หมวดและชั่วโมงให้ตามเกณฑ์ ทุกคนได้เท่ากัน</div>
+                    </div>
+
                     <!-- Category -->
                     <div class="form-group" style="margin-bottom: 28px;">
                         <label class="form-label" style="font-size: 1.1rem; margin-bottom: 12px;">1. เลือกหมวดหมู่ความดี <span class="required">*</span></label>
@@ -592,7 +601,8 @@
     <script src="data/app_settings.js?v=3593"></script>
     <script src="chibi3d.js?v=3593"></script>
     <script src="data/carry_forward_data.js?v=20261104-cards-v2"></script>
-    <script src="app.js?v=20261124-fix"></script>
+    <script src="activity-presets.js?v=20261209-presets"></script>
+    <script src="app.js?v=20261209-viewer"></script>
     <script src="gateway-config.js?v=20260908"></script>
   <script src="gateway-client.js?v=20260922-v3-login"></script>
   <script src="liff-sdk.js?v=20261117-flicker"></script>
@@ -618,6 +628,7 @@
             document.getElementById('activity-date').max = today;
 
             renderCategories();
+            initPresets();
 
             // Set up listeners with debouncing to prevent mobile input stutter
             const dateEl = document.getElementById('activity-date');
@@ -672,6 +683,56 @@
                     <div class="icon">${cat.emoji}</div>
                     <div style="font-weight: 500;">${cat.name}</div>
                 </div>`).join('');
+        }
+
+        // ===== กิจกรรมมาตรฐาน (activity-presets.js) =====
+        let activePreset = null;
+        function presetList() {
+            const today = new Date().toISOString().slice(0, 10);
+            return (window.ACTIVITY_PRESETS || []).filter(p => p && p.name && p.categoryId && p.hours > 0 && (!p.until || p.until >= today));
+        }
+        function initPresets() {
+            const list = presetList();
+            const group = document.getElementById('preset-group');
+            const sel = document.getElementById('preset-select');
+            if (!group || !sel || !list.length) return;
+            list.forEach((p, i) => {
+                const o = document.createElement('option');
+                o.value = String(i);
+                o.textContent = `${p.name} — หมวด ${p.categoryId} · ${p.hours} ชม./วัน`;
+                sel.appendChild(o);
+            });
+            group.style.display = 'block';
+        }
+        function applyPreset(v) {
+            const hoursEl = document.getElementById('hours');
+            const dateEl = document.getElementById('activity-date');
+            const descEl = document.getElementById('description');
+            const hint = document.getElementById('preset-hint');
+            if (activePreset && descEl && descEl.value.startsWith(activePreset.name)) descEl.value = descEl.value.slice(activePreset.name.length).replace(/^\s*[:—-]\s*/, '');
+            activePreset = v === '' ? null : presetList()[Number(v)] || null;
+            if (!activePreset) {
+                if (hoursEl) hoursEl.readOnly = false;
+                if (dateEl) { dateEl.removeAttribute('min'); dateEl.max = new Date().toISOString().slice(0, 10); }
+                if (hint) hint.textContent = 'ระบบจะใส่หมวดและชั่วโมงให้ตามเกณฑ์ ทุกคนได้เท่ากัน';
+                return;
+            }
+            selectCategory(Number(activePreset.categoryId));
+            if (hoursEl) { hoursEl.value = activePreset.hours; hoursEl.readOnly = true; }
+            if (descEl) descEl.value = activePreset.name + (descEl.value.trim() ? ' — ' + descEl.value.trim() : ' — ');
+            const dates = Array.isArray(activePreset.dates) ? activePreset.dates.filter(Boolean) : [];
+            if (dateEl && dates.length) {
+                if (!dates.includes(dateEl.value)) dateEl.value = dates[0];
+                const today = new Date().toISOString().slice(0, 10);
+                dateEl.min = dates[0]; dateEl.max = dates[dates.length - 1] < today ? dates[dates.length - 1] : today;
+            }
+            if (hint) hint.textContent = `✅ ${activePreset.hours} ชม./วัน (ล็อกไว้)` + (dates.length ? ` · วันที่จัด: ${dates.join(', ')}` : '') + ' · ไปหลายวันให้บันทึกวันละ 1 รายการ';
+        }
+        function presetDateOk() {
+            if (!activePreset) return true;
+            const dates = Array.isArray(activePreset.dates) ? activePreset.dates.filter(Boolean) : [];
+            const d = (document.getElementById('activity-date') || {}).value || '';
+            return !dates.length || dates.includes(d);
         }
 
         function selectCategory(id) {
@@ -771,6 +832,7 @@
 
         function adjustHours(delta) {
             const input = document.getElementById('hours');
+            if (activePreset) return; // กิจกรรมมาตรฐาน: ชั่วโมงล็อกไว้
             const cat = selectedCategoryId ? CATEGORIES.find(c => c.id === selectedCategoryId) : null;
             const maxLimit = cat ? cat.maxHours : 8;
             const val = parseFloat(input.value) || 0;
@@ -960,6 +1022,14 @@
             const note = document.getElementById('note') ? document.getElementById('note').value.trim() : '';
             const approverName = document.getElementById('approver-name') ? document.getElementById('approver-name').value.trim() : 'น.ต.หญิง ขวัญชนก พ่วงนาคพันธ์';
 
+            if (activePreset && (hours !== Number(activePreset.hours) || Number(selectedCategoryId) !== Number(activePreset.categoryId))) {
+                showFormAlert('กิจกรรมมาตรฐานต้องใช้ ' + activePreset.hours + ' ชม. ในหมวด ' + activePreset.categoryId + ' — เลือกกิจกรรมใหม่อีกครั้ง');
+                return;
+            }
+            if (!presetDateOk()) {
+                showFormAlert('วันที่ไม่ตรงกับวันที่จัด "' + activePreset.name + '" (' + activePreset.dates.join(', ') + ')');
+                return;
+            }
             if (!selectedCategoryId) {
                 document.getElementById('cat-error').classList.add('show');
                 showFormAlert('กรุณาเลือกหมวดหมู่ความดี');

@@ -12,7 +12,7 @@
  *   GAS_URL          URL Web App เดิม
  * ถ้าไม่ได้ตั้ง secret ระบบจะปฏิเสธ (fail closed) — ไม่มีค่า default ในโค้ด
  */
-import { staffOf } from './_gateway.js';
+import { staffOf, staffWriterOf } from './_gateway.js';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -37,6 +37,10 @@ function safeEqual(a, b) {
 async function isAdmin(request, env) {
   if (env.RUN_ADMIN_KEY && safeEqual(request.headers.get('X-Admin-Key'), env.RUN_ADMIN_KEY)) return true;
   return !!(await staffOf(request, env));
+}
+async function isWriter(request, env) {
+  if (env.RUN_ADMIN_KEY && safeEqual(request.headers.get('X-Admin-Key'), env.RUN_ADMIN_KEY)) return true;
+  return !!(await staffWriterOf(request, env));
 }
 
 async function callGas(env, payload) {
@@ -103,7 +107,7 @@ export async function onRequestPost({ request, env }) {
       return json(r, statusFor(r));
     }
 
-    if (!(await isAdmin(request, env))) return json({ status: 'error', code: 'ADMIN_KEY_REQUIRED' }, 401);
+    if (!(await isWriter(request, env))) return json({ status: 'error', code: 'ADMIN_KEY_REQUIRED' }, 401);
     let r;
     if (action === 'review') {
       r = await callGas(env, { action: 'run_review', runId: body.runId, decision: body.decision, reviewer: body.reviewer, note: body.note });

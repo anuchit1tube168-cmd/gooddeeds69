@@ -1,7 +1,7 @@
 // รายงานตรวจความดีทั้งระบบ: ลงซ้ำ · เกินเพดาน · ข้อมูลผิดรูปแบบ · กิจกรรมเดียวกันหลายคน (ใครทำที่ไหน) · ความถี่รายหมวด
 // GET  /api/deed_audit?academicYear=2569           (X-Admin-Key) → JSON สำหรับหน้าอาจารย์
 // POST /api/deed_audit {notify:true}                (X-Admin-Key หรือ gatewayKey จากทริกเกอร์รายสัปดาห์ใน Apps Script) → ส่งสรุปเข้า Telegram
-import { CORS, json, staffOf, safeEqual, callGas } from './_gateway.js';
+import { CORS, json, staffOf, staffWriterOf, safeEqual, callGas } from './_gateway.js';
 import { auditDeeds, photoDuplicates, similarPhotos, RULES } from './_deed_rules.js';
 import { academicYearBE } from './_year.js';
 import { fetchDeeds } from './_deed_store.js';
@@ -36,7 +36,7 @@ export async function onRequestPost({ request, env }) {
   let body = {};
   try { body = await request.json(); } catch (_) {}
   const viaGateway = !!env.RUN_GATEWAY_KEY && safeEqual(body.gatewayKey, env.RUN_GATEWAY_KEY);
-  if (!viaGateway && !(await staffOf(request, env))) return json({ status: 'error', code: 'FORBIDDEN' }, 403);
+  if (!viaGateway && !(await staffWriterOf(request, env))) return json({ status: 'error', code: 'FORBIDDEN' }, 403);
   const year = Number(body.academicYear) || academicYearBE();
   const report = await build(env, year);
   if (!report) return json({ status: 'error', code: 'DEEDS_UNAVAILABLE' }, 503);

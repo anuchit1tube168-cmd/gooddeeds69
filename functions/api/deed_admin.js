@@ -6,7 +6,7 @@
  *   { op:'set_dhash', items:[{deedId, studentId, dhash}] }  เก็บลายนิ้วมือความคล้ายของรูปเก่า (คำนวณในเบราว์เซอร์ผู้ตรวจ)
  * ชื่อผู้ตรวจที่บันทึกลงชีตมาจาก token ที่ตรวจแล้ว ไม่ใช่จากข้อความที่ส่งมา
  */
-import { CORS, json, staffOf, validSid, callGas } from './_gateway.js';
+import { CORS, json, staffWriterOf, validSid, callGas } from './_gateway.js';
 import { RULES, normDate } from './_deed_rules.js';
 import { fetchDeeds, DEFAULT_GAS_URL } from './_deed_store.js';
 
@@ -24,7 +24,7 @@ async function legacyGas(env, payload) {
 }
 
 export async function onRequestPost({ request, env }) {
-  const me = await staffOf(request, env);
+  const me = await staffWriterOf(request, env);
   if (!me) return json({ status: 'error', code: 'FORBIDDEN', message: 'ต้องยืนยันตัวตนผู้ตรวจก่อน' }, 403);
   let body = {};
   try { body = await request.json(); } catch (_) { return json({ status: 'error', code: 'BAD_JSON' }, 400); }

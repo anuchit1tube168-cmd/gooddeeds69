@@ -32,10 +32,12 @@ async function staffKey(env) {
   return crypto.subtle.importKey('raw', new TextEncoder().encode(base), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
 }
 
-export async function signStaffToken(env, { uid, name }, now = Date.now()) {
+// role: 'staff' = ผู้ตรวจ (อนุมัติ/แก้ไขได้) · 'viewer' = ดูและพิมพ์ได้อย่างเดียว (เช่น น.แอดมิน)
+export async function signStaffToken(env, { uid, name, role = 'staff' }, now = Date.now()) {
   const key = await staffKey(env);
   if (!key) return null;
-  const body = b64uText(JSON.stringify({ uid, name, exp: now + STAFF_TOKEN_HOURS * 3600 * 1000 }));
+  const r = role === 'viewer' ? 'viewer' : 'staff';
+  const body = b64uText(JSON.stringify({ uid, name, role: r, exp: now + STAFF_TOKEN_HOURS * 3600 * 1000 }));
   const sig = b64u(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(body)));
   return body + '.' + sig;
 }
@@ -50,7 +52,7 @@ export async function verifyStaffToken(env, token, now = Date.now()) {
     if (!safeEqual(sig, expect)) return null;
     const data = JSON.parse(fromB64u(body));
     if (!data || !data.uid || !(data.exp > now)) return null;
-    return { uid: String(data.uid), name: String(data.name || 'ผู้ตรวจ'), exp: data.exp };
+    return { uid: String(data.uid), name: String(data.name || 'ผู้ตรวจ'), role: data.role === 'viewer' ? 'viewer' : 'staff', exp: data.exp };
   } catch (_) { return null; }
 }
 
@@ -60,7 +62,13 @@ export async function staffOf(request, env) {
   const t = request.headers.get('X-Staff-Token');
   if (!t) return null;
   const v = await verifyStaffToken(env, t);
-  return v ? { by: 'line', uid: v.uid, name: v.name } : null;
+  return v ? { by: 'line', uid: v.uid, name: v.name, role: v.role } : null;
+}
+
+// ผู้ที่แก้ไขข้อมูลได้ (ไม่รวมผู้ดูอย่างเดียว) — ใช้กับทุกคำสั่งที่เขียน/ลบ/อนุมัติ
+export async function staffWriterOf(request, env) {
+  const me = await staffOf(request, env);
+  return me && me.role !== 'viewer' ? me : null;
 }
 
 export const validSid = (s) => /^\d{7}$/.test(String(s || '').trim());

@@ -769,8 +769,9 @@
           <summary style="cursor:pointer;font-weight:700">📡 สถานะการแจ้งเตือน (Telegram · LINE · อีเมล)</summary>
           <div id="notify-status" style="margin-top:10px"></div>
         </details>
-        <details class="card" style="padding:12px 16px;margin-bottom:12px" ontoggle="if(this.open)loadStaffTeam()">
+        <details class="card staff-team-card" style="padding:12px 16px;margin-bottom:12px" ontoggle="if(this.open)loadStaffTeam()">
           <summary style="cursor:pointer;font-weight:700">👥 ทีมผู้ตรวจ (บัญชี LINE ที่อนุมัติแล้ว)</summary>
+          <div style="margin-top:8px;font-size:.85rem;opacity:.85">น.แอดมิน: ให้เปิดลิงก์ <code>https://rtafnc-gooddeeds.pages.dev/teacher-dashboard.html?line=1</code> ใน LINE หนึ่งครั้ง แล้วกดปุ่ม "ดู/พิมพ์ (น.แอดมิน)" ที่ชื่อของคนนั้น — จะดูและพิมพ์ได้อย่างเดียว</div>
           <div id="staff-team" style="margin-top:10px"></div>
         </details>
         <div id="audit-body"><div class="empty-state" style="padding:24px;text-align:center;opacity:.8">กด "ตรวจตอนนี้" เพื่อดูรายงาน (ใช้รหัสผู้ตรวจชุดเดียวกับหน้าตรวจการวิ่ง)</div></div>
@@ -994,7 +995,7 @@
   <script src="data/carry_forward_data.js?v=20261106-live-v3"></script>
   <script src="data/deeds_data.js?v=20261106-live-v3"></script>
   <script src="data/app_settings.js?v=20261106-live-v3"></script>
-  <script src="app.js?v=20261124-fix"></script>
+  <script src="app.js?v=20261209-viewer"></script>
   <script src="gateway-config.js?v=20260908"></script>
   <script src="gateway-client.js?v=20260922-v3-login"></script>
   <script src="liff-sdk.js?v=20261117-flicker"></script>
@@ -1027,7 +1028,21 @@
           currentUser.token && 
           currentUser.token.startsWith('teacher_');
 
+        // น.แอดมิน/ผู้ตรวจที่ได้รับสิทธิ์ผ่าน LINE (ทีมผู้ตรวจ) เข้าได้โดยไม่ต้องมีบัญชีอาจารย์ — เปิดลิงก์ ?line=1 จาก LINE
         if (!isVerifiedStaff) {
+          let tok = App.staffToken && App.staffToken();
+          if (!tok && new URLSearchParams(location.search).get('line') === '1') {
+            const r = await App.staffLogin(true);
+            if (r && r.status === 'redirect') return;
+            tok = App.staffToken && App.staffToken();
+            if (!tok && r && r.message) alert(r.message);
+          }
+          if (tok) {
+            teacher = { name: tok.name || 'ผู้ตรวจ (LINE)', username: 'line:' + (tok.name || ''), role: tok.role === 'viewer' ? 'viewer' : 'teacher', viaLine: true };
+            currentUser = teacher;
+          }
+        }
+        if (!isVerifiedStaff && !(teacher && teacher.viaLine)) {
           // If session was tainted with a legacy admin session without token, purge it immediately
           if (currentUser && (currentUser.role === 'admin' || currentUser.role === 'teacher') && (!currentUser.token || !currentUser.token.startsWith('teacher_'))) {
             console.warn('⚠️ Purging tainted unauthenticated admin session');
@@ -1041,6 +1056,7 @@
           return;
         }
         teacher = currentUser;
+        if (App.isViewerOnly && App.isViewerOnly()) enterViewerMode();
         
         const teacherNameEl = document.getElementById('teacher-name');
         if (teacherNameEl) teacherNameEl.textContent = teacher.name || teacher.username || 'ร.อ.อนุชิต ทำจะดี (Bird)';
@@ -1049,6 +1065,8 @@
         if (roleBadgeEl) {
           if (teacher.username === 'anuchit' || teacher.username === 'bird' || (teacher.isAdmin && teacher.isTeacher)) {
             roleBadgeEl.textContent = 'อาจารย์ & แอดมิน';
+          } else if (teacher.role === 'viewer') {
+            roleBadgeEl.textContent = 'ผู้ดูข้อมูล (ดู/พิมพ์)';
           } else if (teacher.role === 'admin') {
             roleBadgeEl.textContent = 'ผู้ดูแลระบบ';
           } else {
@@ -1496,12 +1514,32 @@
     }
 
     // ===== ยืนยันตัวตนผู้ตรวจ (LINE / รหัสผู้ตรวจ) =====
+    // ===== โหมดดูอย่างเดียว (น.แอดมิน) — ดูและพิมพ์ได้ ปุ่มอนุมัติ/แก้ไข/ลบ/ส่งข้อความถูกซ่อนและปิดการทำงาน =====
+    const VIEWER_BLOCKED = ['quickApprove', 'approveAll', 'triApproveOne', 'triApproveSelected', 'openLiveSigModal', 'confirmLiveSigApproval',
+      'openRejectModal', 'confirmReject', 'rejectFromSigModal', 'teacherRevokeDeed', 'auditMerge', 'auditDelete', 'backfillDhash',
+      'setStaff', 'saveStuProfile', 'toggleStuEdit', 'executeLineBroadcast', 'shareBroadcastToLineGroups', 'sendReportToTelegram'];
+    function enterViewerMode() {
+      if (document.body.classList.contains('viewer-mode')) return;
+      document.body.classList.add('viewer-mode');
+      const css = VIEWER_BLOCKED.map(n => `body.viewer-mode [onclick^="${n}("]`).join(',') +
+        ',body.viewer-mode #sb-broadcast,body.viewer-mode #tb-broadcast,body.viewer-mode #nav-settings,body.viewer-mode .staff-team-card{display:none!important}';
+      const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+      VIEWER_BLOCKED.forEach(n => { window[n] = () => { if (typeof showToast === 'function') showToast('🔒 สิทธิ์ดูและพิมพ์อย่างเดียว — ไม่สามารถอนุมัติ/แก้ไขได้', 'warning'); }; });
+    }
+
     function renderStaffBanner(msg) {
       const el = document.getElementById('staff-auth-banner');
       if (!el) return;
       const tok = App.staffToken && App.staffToken();
       let hasKey = false; try { hasKey = !!sessionStorage.getItem('gd_run_admin_key'); } catch (_) {}
       el.style.display = 'block';
+      if (tok && tok.role === 'viewer') {
+        enterViewerMode();
+        el.style.borderLeftColor = '#2b6cb0';
+        el.innerHTML = `👁️ <strong>ผู้ดูข้อมูล: ${auditEsc(tok.name || '')}</strong> <span style="opacity:.75;font-size:.85rem">(ดูและพิมพ์รายงานได้อย่างเดียว · ใช้ได้ถึง ${new Date(tok.exp).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} น.)</span>
+          <button class="btn btn-outline btn-sm" style="margin-left:8px" onclick="staffLogout()">ออกจากระบบ</button>`;
+        return;
+      }
       if (tok) {
         el.style.borderLeftColor = '#2f7d4f';
         el.innerHTML = `✅ <strong>ผู้ตรวจ: ${auditEsc(tok.name || '')}</strong> <span style="opacity:.75;font-size:.85rem">(ยืนยันด้วย LINE · ใช้ได้ถึง ${new Date(tok.exp).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} น.)</span>
@@ -1588,14 +1626,15 @@
         const res = await fetch('/api/staff_auth', { headers: App.adminKeyHeader(), cache: 'no-store' });
         const j = await res.json();
         if (!res.ok) throw new Error(j.code || res.status);
-        const label = { active: '🟢 ใช้งาน', pending: '🟠 รออนุมัติ', revoked: '⚫ ระงับ' };
+        const label = { active: '🟢 ผู้ตรวจ', viewer: '🔵 ดู/พิมพ์อย่างเดียว', pending: '🟠 รออนุมัติ', revoked: '⚫ ระงับ' };
         box.innerHTML = !j.staff.length ? '<div style="opacity:.75">ยังไม่มีคำขอ — ให้อาจารย์เปิดหน้านี้ใน LINE แล้วกด "เข้าด้วย LINE" ระบบจะส่งคำขอมาที่นี่</div>'
           : `<table style="width:100%;border-collapse:collapse;font-size:.85rem"><tbody>${j.staff.map(st => `<tr>
               <td style="padding:6px;border-bottom:1px solid var(--card-border)">${auditEsc(st.name || '-')}</td>
               <td style="padding:6px;border-bottom:1px solid var(--card-border)">${label[st.status] || auditEsc(st.status)}</td>
               <td style="padding:6px;border-bottom:1px solid var(--card-border);opacity:.75">${st.by ? 'โดย ' + auditEsc(st.by) : ''}</td>
               <td style="padding:6px;border-bottom:1px solid var(--card-border);text-align:right;white-space:nowrap">
-                ${st.status !== 'active' ? `<button class="btn btn-sm" style="background:#2f7d4f;color:#fff" onclick="setStaff('${auditEsc(st.lineUserId)}','active')">อนุมัติ</button>` : ''}
+                ${st.status !== 'active' ? `<button class="btn btn-sm" style="background:#2f7d4f;color:#fff" onclick="setStaff('${auditEsc(st.lineUserId)}','active')">ผู้ตรวจ</button>` : ''}
+                ${st.status !== 'viewer' ? `<button class="btn btn-sm" style="background:#2b6cb0;color:#fff" onclick="setStaff('${auditEsc(st.lineUserId)}','viewer')">ดู/พิมพ์ (น.แอดมิน)</button>` : ''}
                 ${st.status !== 'revoked' ? `<button class="btn btn-outline btn-sm" onclick="setStaff('${auditEsc(st.lineUserId)}','revoked')">ระงับ</button>` : ''}
               </td></tr>`).join('')}</tbody></table>`;
       } catch (e) {
@@ -1603,7 +1642,10 @@
       }
     }
     async function setStaff(uid, status) {
-      if (!confirm(status === 'active' ? 'อนุมัติบัญชีนี้เป็นผู้ตรวจ? (เห็นรายละเอียดความดีของนักเรียนทุกคน)' : 'ระงับสิทธิ์ผู้ตรวจของบัญชีนี้?')) return;
+      const q = status === 'active' ? 'อนุมัติบัญชีนี้เป็นผู้ตรวจ? (อนุมัติ/แก้ไขความดีได้ และเห็นรายละเอียดของนักเรียนทุกคน)'
+        : status === 'viewer' ? 'ให้สิทธิ์ดูและพิมพ์อย่างเดียว? (เห็นรายละเอียดของนักเรียนทุกคน แต่อนุมัติ/แก้ไขไม่ได้)'
+        : 'ระงับสิทธิ์ของบัญชีนี้?';
+      if (!confirm(q)) return;
       const res = await fetch('/api/staff_auth', { method: 'POST', headers: { 'Content-Type': 'application/json', ...App.adminKeyHeader() }, body: JSON.stringify({ op: 'set', lineUserId: uid, status }) });
       const j = await res.json().catch(() => ({}));
       if (!res.ok) alert(j.message || j.code || 'บันทึกไม่สำเร็จ');

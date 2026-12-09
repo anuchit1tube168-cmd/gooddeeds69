@@ -2,9 +2,10 @@
  * ผู้ตรวจ (อาจารย์) เข้าระบบด้วย LINE
  * POST /api/staff_auth { idToken }             → ยืนยันกับ LINE แล้วออก token 12 ชม. (เฉพาะผู้ที่อนุมัติแล้ว) · ครั้งแรก = ส่งคำขอรออนุมัติ
  * GET  /api/staff_auth                          (ผู้ตรวจ) → รายชื่อผู้ตรวจทั้งหมด
- * POST /api/staff_auth { op:'set', lineUserId, status } (ผู้ตรวจ) → อนุมัติ/ระงับ
+ * POST /api/staff_auth { op:'set', lineUserId, status } (ผู้ตรวจ) → อนุมัติ/ระงับ/ให้สิทธิ์ดูอย่างเดียว
+ *   status: active = ผู้ตรวจ (อนุมัติ/แก้ไขได้) · viewer = ดูและพิมพ์ได้อย่างเดียว (เช่น น.แอดมิน) · revoked = ระงับ
  */
-import { CORS, json, callGas, staffOf, signStaffToken, STAFF_TOKEN_HOURS } from './_gateway.js';
+import { CORS, json, callGas, staffOf, staffWriterOf, signStaffToken, STAFF_TOKEN_HOURS } from './_gateway.js';
 
 export const onRequestOptions = () => new Response(null, { status: 204, headers: CORS });
 
@@ -23,7 +24,7 @@ async function verifyIdToken(env, idToken) {
 }
 
 export async function onRequestGet({ request, env }) {
-  const me = await staffOf(request, env);
+  const me = await staffWriterOf(request, env);
   if (!me) return json({ status: 'error', code: 'FORBIDDEN' }, 403);
   const r = await callGas(env, { action: 'staff_list' });
   if (!r || r.status !== 'success') return json({ status: 'error', code: (r && r.code) || 'STAFF_UNAVAILABLE' }, 503);
@@ -35,7 +36,7 @@ export async function onRequestPost({ request, env }) {
   try { body = await request.json(); } catch (_) { return json({ status: 'error', code: 'BAD_JSON' }, 400); }
 
   if (body.op === 'set') {
-    const me = await staffOf(request, env);
+    const me = await staffWriterOf(request, env);
     if (!me) return json({ status: 'error', code: 'FORBIDDEN' }, 403);
     if (me.by === 'line' && me.uid === body.lineUserId) return json({ status: 'error', code: 'STAFF_SELF_CHANGE', message: 'เปลี่ยนสถานะของตัวเองไม่ได้' }, 400);
     const r = await callGas(env, { action: 'staff_set', lineUserId: String(body.lineUserId || ''), status: String(body.status || ''), by: me.name });
@@ -54,12 +55,13 @@ export async function onRequestPost({ request, env }) {
     const req = await callGas(env, { action: 'staff_request', lineUserId: who.uid, name: who.name });
     staff = req && req.staff;
   }
-  if (!staff || staff.status !== 'active') {
+  if (!staff || (staff.status !== 'active' && staff.status !== 'viewer')) {
     return json({ status: 'pending', code: staff && staff.status === 'revoked' ? 'STAFF_REVOKED' : 'STAFF_PENDING',
       message: staff && staff.status === 'revoked' ? 'บัญชีนี้ถูกระงับสิทธิ์ผู้ตรวจ' : 'ส่งคำขอเป็นผู้ตรวจแล้ว รอผู้ดูแลอนุมัติในหน้า "ทีมผู้ตรวจ"',
       name: who.name }, 403);
   }
-  const token = await signStaffToken(env, { uid: who.uid, name: staff.name || who.name });
+  const role = staff.status === 'viewer' ? 'viewer' : 'staff';
+  const token = await signStaffToken(env, { uid: who.uid, name: staff.name || who.name, role });
   if (!token) return json({ status: 'error', code: 'RUN_NOT_CONFIGURED' }, 503);
-  return json({ status: 'success', token, name: staff.name || who.name, expiresInHours: STAFF_TOKEN_HOURS });
+  return json({ status: 'success', token, role, name: staff.name || who.name, expiresInHours: STAFF_TOKEN_HOURS });
 }

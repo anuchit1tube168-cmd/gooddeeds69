@@ -1351,6 +1351,12 @@ const App = {
             return o && o.token && o.exp > Date.now() + 60000 ? o : null;
         } catch (_) { return null; }
     },
+    // ผู้ดูอย่างเดียว (เช่น น.แอดมิน): ดูและพิมพ์ได้ แต่ไม่มีสิทธิ์อนุมัติ/แก้ไข/ลบ
+    isViewerOnly() {
+        const t = this.staffToken();
+        let hasKey = false; try { hasKey = !!sessionStorage.getItem('gd_run_admin_key'); } catch (_) {}
+        return !!(t && t.role === 'viewer' && !hasKey);
+    },
     adminKeyHeader() {
         const h = {};
         try { const k = sessionStorage.getItem('gd_run_admin_key'); if (k) h['X-Admin-Key'] = k; } catch (_) {}
@@ -1375,7 +1381,7 @@ const App = {
             const res = await fetch('/api/staff_auth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken }) });
             const j = await res.json().catch(() => ({}));
             if (j.status === 'success' && j.token) {
-                localStorage.setItem('gd_staff_token', JSON.stringify({ token: j.token, name: j.name, exp: Date.now() + (j.expiresInHours || 12) * 3600000 }));
+                localStorage.setItem('gd_staff_token', JSON.stringify({ token: j.token, name: j.name, role: j.role === 'viewer' ? 'viewer' : 'staff', exp: Date.now() + (j.expiresInHours || 12) * 3600000 }));
                 return j;
             }
             // ID token ของ LINE หมดอายุ (~1 ชม.) → login ใหม่

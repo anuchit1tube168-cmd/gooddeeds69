@@ -1,6 +1,6 @@
 /**
  * StaffLine.gs — รายชื่อผู้ตรวจ (อาจารย์) ที่เข้าระบบด้วย LINE
- * ชีต StaffLine_2569: LINE User ID | ชื่อ (จาก LINE) | สถานะ (pending/active/revoked) | ขอเมื่อ | อนุมัติ/เปลี่ยนโดย | เปลี่ยนเมื่อ
+ * ชีต StaffLine_2569: LINE User ID | ชื่อ (จาก LINE) | สถานะ (pending/active/viewer/revoked) — viewer = ดูและพิมพ์ได้อย่างเดียว | ขอเมื่อ | อนุมัติ/เปลี่ยนโดย | เปลี่ยนเมื่อ
  * เรียกจาก Cloudflare ผ่าน runTrackerHandle_ (ตรวจ gatewayKey แล้ว) — ยืนยันตัวตน LINE ทำที่ Cloudflare ก่อนส่งมา
  */
 var STAFF_SHEET_ = 'StaffLine_2569';
@@ -49,7 +49,7 @@ function staffHandle_(data) {
     case 'staff_set': {
       if (!staffValidUid_(uid)) return { status: 'error', code: 'STAFF_BAD_ID' };
       var st = String(data.status || '');
-      if (['active', 'revoked', 'pending'].indexOf(st) < 0) return { status: 'error', code: 'STAFF_BAD_STATUS' };
+      if (['active', 'viewer', 'revoked', 'pending'].indexOf(st) < 0) return { status: 'error', code: 'STAFF_BAD_STATUS' };
       var r3 = staffFind_(sh, uid);
       if (r3 < 0) return { status: 'error', code: 'STAFF_NOT_FOUND' };
       sh.getRange(r3, 3, 1, 4).setValues([[st, sh.getRange(r3, 4).getValue(), runLiteral_(String(data.by || '').slice(0, 80)), new Date()]]);

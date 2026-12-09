@@ -11,8 +11,9 @@ import { CORS, json, staffOf, validSid, callGas, statusFor } from './_gateway.js
 
 const MAX_BODY = 8000;
 
-async function canAccess(request, env, sid) {
-  if (await staffOf(request, env)) return 'admin';
+async function canAccess(request, env, sid, write = false) {
+  const me = await staffOf(request, env);
+  if (me && (!write || me.role !== 'viewer')) return 'admin';
   const hdr = String(request.headers.get('X-GoodDeeds-Student-Id') || '').trim();
   return hdr && hdr === sid ? 'student' : '';
 }
@@ -36,7 +37,7 @@ export async function onRequestPost({ request, env }) {
   try { body = JSON.parse(raw); } catch { return json({ status: 'error', code: 'BAD_JSON' }, 400); }
   const sid = String(body.studentId || '').trim();
   if (!validSid(sid)) return json({ status: 'error', code: 'PROFILE_BAD_ID' }, 400);
-  const who = (await canAccess(request, env, sid));
+  const who = (await canAccess(request, env, sid, true));
   if (!who) return json({ status: 'error', code: 'PROFILE_FORBIDDEN' }, 403);
   if (!body.fields || typeof body.fields !== 'object') return json({ status: 'error', code: 'PROFILE_NO_FIELDS' }, 400);
   // migrate = ย้ายข้อมูลเก่าจากเครื่องขึ้นเซิร์ฟเวอร์ครั้งแรก — ไม่ต้องแจ้งเตือน "ข้อมูลถูกแก้"
