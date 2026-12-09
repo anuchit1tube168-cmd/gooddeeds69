@@ -45,14 +45,14 @@ if (typeof globalThis !== 'undefined') globalThis.CONFIG = CONFIG;
 // ==================== CATEGORIES & RULES ====================
 const CATEGORIES = [
     { id: 1, name: 'บริจาคโลหิต/เกล็ดเลือด/พลาสมา', emoji: '🩸', color: '#ef4444', bg: 'rgba(239,68,68,0.1)', maxHours: 8, defaultHours: 8, maxTimesPerYear: 4, minDaysSpacing: 90, ruleNote: 'บันทึกครั้งละ 8 ชม., ปีละไม่เกิน 4 ครั้ง และแต่ละครั้งต้องห่างกันอย่างน้อย 3 เดือน (90 วัน)' },
-    { id: 2, name: 'โครงการภายนอก (คำสั่ง วพอ.)', emoji: '🌐', color: '#3b82f6', bg: 'rgba(59,130,246,0.1)', maxHours: 8, defaultHours: 4, ruleNote: 'บันทึกตามเวลาจริง สูงสุดไม่เกิน 8 ชม./วัน (มีคำสั่ง วพอ. อนุญาต)' },
+    { id: 2, name: 'โครงการภายนอก (คำสั่ง วพอ.)', emoji: '🌐', color: '#3b82f6', bg: 'rgba(59,130,246,0.1)', maxHours: 8, defaultHours: 4, ruleNote: 'บันทึกตามเวลาจริง สูงสุดไม่เกิน 8 ชม./วัน (ต้องมีคำสั่ง วพอ. — ระบุเลขคำสั่งในรายละเอียด) · งานมูลนิธิที่ไม่มีคำสั่งให้ลงหมวด 5' },
     { id: 3, name: 'ช่วยเหลืองานภายใน วพอ.', emoji: '🏥', color: '#8b5cf6', bg: 'rgba(139,92,246,0.1)', maxHours: 8, defaultHours: 2, ruleNote: 'บันทึกตามเวลาจริง สูงสุดไม่เกิน 8 ชม./วัน (รวมกิจกรรม 5ส และเวรจิตอาสา)' },
     { id: 4, name: 'เข้าอบรมที่ วพอ. จัดให้', emoji: '📚', color: '#06b6d4', bg: 'rgba(6,182,212,0.1)', maxHours: 4, defaultHours: 3, ruleNote: 'บันทึกตามช่วงเวลาอบรม สูงสุดไม่เกิน 4 ชม./วัน (ตามที่ วพอ. กำหนด)' },
-    { id: 5, name: 'ช่วยงานหน่วยงาน/ชุมชน/มูลนิธิ', emoji: '🤝', color: '#22c55e', bg: 'rgba(34,197,94,0.1)', maxHours: 4, defaultHours: 4, ruleNote: 'บันทึกตามเวลาจริง สูงสุดไม่เกิน 4 ชม./วัน' },
+    { id: 5, name: 'ช่วยงานหน่วยงาน/ชุมชน/มูลนิธิ', emoji: '🤝', color: '#22c55e', bg: 'rgba(34,197,94,0.1)', maxHours: 4, defaultHours: 4, ruleNote: 'บันทึกตามเวลาจริง สูงสุดไม่เกิน 4 ชม./วัน (รวมงานมูลนิธิที่ไม่มีคำสั่งแต่งตั้ง)' },
     { id: 6, name: 'ทำนุบำรุงศาสนสถาน', emoji: '🙏', color: '#f59e0b', bg: 'rgba(245,158,11,0.1)', maxHours: 1, defaultHours: 1, maxPerYear: 4, ruleNote: 'บันทึกได้ไม่เกิน 1 ชม./ครั้ง และสะสมรวมไม่เกิน 4 ชม./ปีการศึกษา' },
     { id: 7, name: 'งานฟรีทั่วไป', emoji: '⭐', color: '#c9a227', bg: 'rgba(201,162,39,0.1)', maxHours: 1, defaultHours: 1, maxPerSemester: 2, maxPerYear: 4, ruleNote: 'งานฟรีทั่วไป/ช่วยผู้ปกครอง บันทึกได้ไม่เกิน 1 ชม./ครั้ง, ไม่เกิน 2 ชม./เทอม, ไม่เกิน 4 ชม./ปีการศึกษา' },
-    { id: 8, name: 'กิจกรรมจงรักภักดีต่อสถาบัน', emoji: '👑', color: '#ec4899', bg: 'rgba(236,72,153,0.1)', maxHours: 8, defaultHours: 4, maxPerYear: 8, ruleNote: 'กิจกรรมเฉลิมพระเกียรติ/จิตอาสาพระราชทาน สูงสุดไม่เกิน 8 ชม./ปีการศึกษา' },
-    { id: 9, name: 'ชม. ที่สมควรได้รับ (บทบาทพิเศษ)', emoji: '🎖️', color: '#a855f7', bg: 'rgba(168,85,247,0.1)', maxHours: 25, defaultHours: 25, maxPerSemester: 25, maxPerYear: 50, ruleNote: 'นักเรียนปกครอง/แอดมิน/สารสนเทศ/ตัดต่อ/พยาบาล เทอมละ 25 ชม. (ปีละ 50 ชม.)' },
+    { id: 8, name: 'กิจกรรมจงรักภักดีต่อสถาบัน', emoji: '👑', color: '#ec4899', bg: 'rgba(236,72,153,0.1)', maxHours: 8, defaultHours: 4, maxPerYear: 10, ruleNote: 'กิจกรรมเฉลิมพระเกียรติ/จิตอาสาพระราชทาน รวมไม่เกิน 10 ชม./ปีการศึกษา · ลงนามถวายพระพร ครั้งละไม่เกิน 1 ชม.' },
+    { id: 9, name: 'ชม. ที่สมควรได้รับ (บทบาทพิเศษ)', emoji: '🎖️', color: '#a855f7', bg: 'rgba(168,85,247,0.1)', maxHours: 25, defaultHours: 25, maxPerSemester: 25, maxPerYear: 50, staffOnly: true, ruleNote: 'นักเรียนปกครอง/แอดมิน/สารสนเทศ/ตัดต่อ/พยาบาล เทอมละ 25 ชม. (ปีละ 50 ชม.) — อาจารย์เป็นผู้บันทึกให้ นักเรียนบันทึกเองไม่ได้' },
 ];
 
 if (typeof window !== 'undefined') window.CATEGORIES = CATEGORIES;
@@ -1197,6 +1197,8 @@ const App = {
             approved_by: deed.approved_by || deed.approver || null,
             rejectReason: null,
             note: deed.note || '',
+            declaration: deed.declaration || '',
+            declaredAt: deed.declaredAt || '',
         };
 
         // 1. Immediately save to student's local deeds in localStorage

@@ -5,7 +5,7 @@
  */
 
 import { yearLabel } from './_year.js';
-import { callGas } from './_gateway.js';
+import { callGas, staffWriterOf } from './_gateway.js';
 import { checkDeed, RULES } from './_deed_rules.js';
 import { fetchDeeds } from './_deed_store.js';
 const CORS_HEADERS = {
@@ -91,6 +91,7 @@ export async function onRequestPost(context) {
   const deedId = String(rawDeed.id || ('deed_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6))).trim();
   const imageUrl = rawDeed.imageUrl || (rawDeed.imageUrls && rawDeed.imageUrls[0]) || '';
   const slipImage = body.slipImage || rawDeed.slipImage || '';
+  const declaration = String(rawDeed.declaration || '').slice(0, 80);
 
   if (!studentId || !description || !activityDate || hours <= 0) {
     return new Response(JSON.stringify({
@@ -112,10 +113,19 @@ export async function onRequestPost(context) {
 
   // ตรวจเพดานชั่วโมงและการลงซ้ำจากข้อมูลในชีต (ไม่เชื่อข้อมูลในเครื่องนักเรียน)
   // อ่านชีตไม่ได้ → รับรายการไว้ แต่แจ้งอาจารย์ให้ตรวจเอง (ไม่ปิดการส่งทั้งระบบเพราะ Apps Script ช้าชั่วคราว)
+  // หมวด ๙ บันทึกได้เฉพาะอาจารย์/ผู้ตรวจ · กฎที่ไม่ขึ้นกับรายการเดิมตรวจเสมอ แม้อ่านชีตไม่ได้
+  const byStaff = !!(await staffWriterOf(request, env));
+  const staticQ = checkDeed([], { id: deedId, categoryId, hours, activityDate, description, byStaff });
+  if (!staticQ.ok) {
+    return new Response(JSON.stringify({ status: 'blocked', code: staticQ.code, message: staticQ.message }), {
+      status: 409,
+      headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' }
+    });
+  }
   const existing = await fetchDeeds(env, studentId);
   let quota = null;
   if (existing) {
-    quota = checkDeed(existing, { id: deedId, categoryId, hours, activityDate, description });
+    quota = checkDeed(existing, { id: deedId, categoryId, hours, activityDate, description, byStaff });
     if (!quota.ok) {
       return new Response(JSON.stringify({ status: 'blocked', code: quota.code, message: quota.message, usage: quota.usage }), {
         status: 409,
@@ -156,6 +166,7 @@ export async function onRequestPost(context) {
         approver: approver,
         status: 'pending',
         imageUrl: (typeof imageUrl === 'string' && imageUrl.length < 500) ? imageUrl : '',
+        declaration,
         notify: false,
         silent: true
       };
@@ -234,6 +245,7 @@ export async function onRequestPost(context) {
         `👨‍🏫 <b>อาจารย์ผู้ตรวจ:</b> ${approver}`,
         quotaLine,
         warnLines,
+        declaration ? `🖊 <b>คำรับรอง:</b> ${declaration}` : `⚠️ <b>ไม่มีคำรับรองความจริง</b> (แอปรุ่นเก่า)`,
         `━━━━━━━━━━━━━━━━━━━━━━━`,
         `⏳ <i>กดปุ่มด้านล่างเพื่อตรวจและอนุมัติความดี</i>`
       ].filter(Boolean).join('\n');

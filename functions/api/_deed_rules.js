@@ -10,8 +10,8 @@ export const RULES = {
   5: { name: 'ช่วยงานหน่วยงาน/ชุมชน/มูลนิธิ', perDay: 4 },
   6: { name: 'ทำนุบำรุงศาสนสถาน', perEntry: 1, perYear: 4 },
   7: { name: 'ความดีทั่วไป/ช่วยเหลือครอบครัว', perEntry: 1, perTerm: 2, perYear: 4 },
-  8: { name: 'กิจกรรมจงรักภักดีต่อสถาบัน', perYear: 8 },
-  9: { name: 'ชม. ที่สมควรได้รับ (บทบาทพิเศษ)', perTerm: 25, perYear: 50 },
+  8: { name: 'กิจกรรมจงรักภักดีต่อสถาบัน', perYear: 10 },
+  9: { name: 'ชม. ที่สมควรได้รับ (บทบาทพิเศษ)', perTerm: 25, perYear: 50, staffOnly: true },
 };
 
 const DAY = 86400000;
@@ -90,8 +90,20 @@ export function usageOf(deeds, categoryId, dateStr, excludeId) {
 /**
  * ตรวจรายการใหม่เทียบกับรายการเดิมของนักเรียนคนเดียวกัน
  * คืน { ok, code, message, warnings[], usage }
- * code: HOURS_INVALID | DATE_INVALID | DATE_FUTURE | CATEGORY_INVALID | DUPLICATE | PER_ENTRY | DAY_CAP | TERM_CAP | YEAR_CAP | BLOOD_COUNT | BLOOD_SPACING
+ * code: HOURS_INVALID | DATE_INVALID | DATE_FUTURE | CATEGORY_INVALID | STAFF_ONLY | NEED_ORDER | SIGN_PER_ENTRY | DUPLICATE | PER_ENTRY | DAY_CAP | TERM_CAP | YEAR_CAP | BLOOD_COUNT | BLOOD_SPACING
+ * deed.byStaff = true เมื่ออาจารย์/ผู้ตรวจเป็นผู้บันทึก (หมวด ๙ บันทึกได้เฉพาะอาจารย์)
  */
+// ลงนามถวายพระพร: ครั้งละไม่เกิน ๑ ชม. (รวมกับหมวด ๘ ไม่เกิน ๑๐ ชม./ปี)
+export const SIGN_PER_ENTRY = 1;
+export function isRoyalSigning(desc) {
+  const t = String(desc || '').replace(/\s+/g, '');
+  return /ลงนาม/.test(t) && /ถวายพระพร|ถวายพระพรชัย/.test(t);
+}
+// งานมูลนิธิที่ไม่มีคำสั่งแต่งตั้ง ต้องลงหมวด ๕ (ไม่เกิน ๔ ชม./วัน) ไม่ใช่หมวด ๒ (ต้องมีคำสั่ง วพอ.)
+export function isFoundationWithoutOrder(desc) {
+  const t = String(desc || '').replace(/\s+/g, '');
+  return /มูลนิธิ/.test(t) && !/คำสั่ง|แต่งตั้ง/.test(t);
+}
 export function checkDeed(existing, deed, now = new Date()) {
   const cat = Number(deed.categoryId);
   const r = RULES[cat];
@@ -105,6 +117,15 @@ export function checkDeed(existing, deed, now = new Date()) {
   const today = normDate(now.toISOString());
   if (date > today) return fail('DATE_FUTURE', 'ยังบันทึกกิจกรรมของวันที่ยังไม่ถึงไม่ได้');
   if (!(hours > 0)) return fail('HOURS_INVALID', 'จำนวนชั่วโมงต้องมากกว่า 0');
+  if (r.staffOnly && !deed.byStaff) {
+    return fail('STAFF_ONLY', `หมวด "${r.name}" อาจารย์เป็นผู้บันทึกให้ผู้มีบทบาทพิเศษ (เทอมละ ${r.perTerm} ชม.) — นักเรียนบันทึกเองไม่ได้ทุกกรณี`);
+  }
+  if (cat === 2 && isFoundationWithoutOrder(deed.description)) {
+    return fail('NEED_ORDER', 'งานมูลนิธิที่ไม่มีคำสั่งแต่งตั้ง ให้บันทึกในหมวด 5 "ช่วยงานหน่วยงาน/ชุมชน/มูลนิธิ" (ไม่เกิน 4 ชม./วัน) — หมวด 2 ใช้เฉพาะงานที่มีคำสั่ง วพอ. (ระบุเลขคำสั่งในรายละเอียด)');
+  }
+  if (cat === 8 && isRoyalSigning(deed.description) && hours > SIGN_PER_ENTRY) {
+    return fail('SIGN_PER_ENTRY', `ลงนามถวายพระพร บันทึกได้ครั้งละไม่เกิน ${SIGN_PER_ENTRY} ชม. (กรอก ${fmt(hours)} ชม.)`);
+  }
 
   const usage = usageOf(existing, cat, date, deed.id);
   const mine = (existing || []).filter(d => counts(d) && String(d.id) !== String(deed.id || ''));
@@ -254,6 +275,39 @@ export function auditDeeds(deeds, opts = {}) {
     suspicious: [6, 7].includes(g.categoryId) || new Set(g.hours).size > 1,
   })).sort((a, b) => Number(b.suspicious) - Number(a.suspicious) || b.count - a.count);
 
+  // ชั่วโมงไม่เท่าเพื่อนที่ทำกิจกรรมเดียวกัน: หมวด+วันเดียวกัน ≥ 3 คน และคนส่วนใหญ่ (≥ 60%) ลงชั่วโมงเท่ากัน
+  // คนที่ลงมากกว่าคนส่วนใหญ่ → เสนอให้ตัดเหลือเท่าคนส่วนใหญ่ (อาจารย์กดปรับในแท็บตรวจสอบ)
+  const byCatDay = new Map();
+  for (const d of list.filter(counts)) {
+    const cat = Number(d.categoryId), date = normDate(d.activityDate);
+    if (!date || cat === 1 || cat === 9) continue;
+    const k = `${cat}|${date}`;
+    if (!byCatDay.has(k)) byCatDay.set(k, []);
+    byCatDay.get(k).push(d);
+  }
+  const hoursOutliers = [];
+  for (const [k, ds] of byCatDay) {
+    const people = new Set(ds.map(d => String(d.studentId || d.student_id || '')));
+    if (people.size < 3) continue;
+    const tally = new Map();
+    for (const d of ds) tally.set(num(d.hours), (tally.get(num(d.hours)) || 0) + 1);
+    const [modeH, modeN] = [...tally.entries()].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0];
+    if (modeN / ds.length < 0.6) continue;
+    const [cat, date] = k.split('|');
+    for (const d of ds) {
+      if (num(d.hours) > modeH) hoursOutliers.push({ ...brief(d), description: String(d.description || '').trim().slice(0, 120), majorityHours: modeH, peers: ds.length, majorityCount: modeN, categoryId: Number(cat), date });
+    }
+  }
+  hoursOutliers.sort((a, b) => (b.hours - b.majorityHours) - (a.hours - a.majorityHours));
+
+  // หมวด ๒ งานมูลนิธิที่ไม่ระบุคำสั่ง / ลงนามถวายพระพรเกินครั้งละ ๑ ชม. / หมวด ๙ ที่นักเรียนลงเอง
+  const ruleBreaks = [];
+  for (const d of list.filter(counts)) {
+    const c = Number(d.categoryId);
+    if (c === 2 && isFoundationWithoutOrder(d.description)) ruleBreaks.push({ ...brief(d), why: 'งานมูลนิธิไม่มีคำสั่ง ลงหมวด 2 (ควรเป็นหมวด 5 ไม่เกิน 4 ชม./วัน)', suggestHours: Math.min(num(d.hours), 4) });
+    if (c === 8 && isRoyalSigning(d.description) && num(d.hours) > SIGN_PER_ENTRY) ruleBreaks.push({ ...brief(d), why: 'ลงนามถวายพระพร เกินครั้งละ 1 ชม.', suggestHours: SIGN_PER_ENTRY });
+  }
+
   // ความถี่รายหมวด
   const perCategory = {};
   for (const d of list.filter(counts)) {
@@ -266,8 +320,8 @@ export function auditDeeds(deeds, opts = {}) {
   return {
     generatedAt: now.toISOString(),
     academicYear: yearFilter,
-    totals: { deeds: list.filter(counts).length, students: byStudent.size, invalid: invalid.length, duplicates: duplicates.length, overCap: overCap.length, sharedActivities: sharedActivities.length, suspicious: sharedActivities.filter(s => s.suspicious).length },
-    invalid, duplicates, overCap, sharedActivities, categories,
+    totals: { deeds: list.filter(counts).length, students: byStudent.size, invalid: invalid.length, duplicates: duplicates.length, overCap: overCap.length, sharedActivities: sharedActivities.length, suspicious: sharedActivities.filter(s => s.suspicious).length, hoursOutliers: hoursOutliers.length, ruleBreaks: ruleBreaks.length },
+    invalid, duplicates, overCap, sharedActivities, hoursOutliers, ruleBreaks, categories,
   };
 }
 

@@ -8,6 +8,7 @@
  *   until      แสดงในรายการถึงวันที่ 'YYYY-MM-DD' (เว้นว่าง = แสดงตลอด)
  */
 window.ACTIVITY_PRESETS = [
+  { name: 'ลงนามถวายพระพร', categoryId: 8, hours: 1, dates: [], until: '' },
   // ตัวอย่างรูปแบบ:
   // { name: 'กิจกรรมตามคำสั่ง วพอ. (เต็มวัน)', categoryId: 2, hours: 8, dates: [], until: '' },
 ];

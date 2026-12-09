@@ -49,6 +49,23 @@ export async function onRequestPost({ request, env }) {
     return json({ status: r && r.status === 'success' ? 'success' : 'error', by: who, gas: r }, r && r.status === 'success' ? 200 : 502);
   }
 
+  // ตัดชั่วโมงให้เท่าเกณฑ์/เท่าเพื่อนส่วนใหญ่ในกิจกรรมเดียวกัน (ลดได้อย่างเดียว ไม่เพิ่ม)
+  if (body.op === 'set_hours') {
+    const deedId = String(body.deedId || '');
+    const hours = Number(body.hours);
+    if (!validDeedId(deedId)) return json({ status: 'error', code: 'BAD_DEED_ID' }, 400);
+    if (!(hours > 0 && hours <= 25)) return json({ status: 'error', code: 'BAD_HOURS' }, 400);
+    const deeds = await fetchDeeds(env, sid);
+    if (!deeds) return json({ status: 'error', code: 'DEEDS_UNAVAILABLE' }, 503);
+    const d = deeds.find(x => String(x.id) === deedId);
+    if (!d) return json({ status: 'error', code: 'DEED_NOT_FOUND' }, 404);
+    if (hours >= (parseFloat(d.hours) || 0)) return json({ status: 'error', code: 'NOT_A_CUT', message: 'ใช้ปรับลดชั่วโมงเท่านั้น' }, 400);
+    const reason = String(body.reason || 'ปรับให้เท่าเกณฑ์/กิจกรรมเดียวกัน').slice(0, 200);
+    const ed = await legacyGas(env, { action: 'edit_deed', deedId, studentId: sid, role: 'teacher', editedBy: who, updates: { hours, editReason: reason } });
+    const ok = !!(ed && ed.status === 'success');
+    return json({ status: ok ? 'success' : 'error', by: who, from: parseFloat(d.hours) || 0, to: hours, gas: ed }, ok ? 200 : 502);
+  }
+
   if (body.op === 'merge') {
     const keepId = String(body.keepId || '');
     const ids = [...new Set((body.deedIds || []).map(String))].filter(validDeedId);

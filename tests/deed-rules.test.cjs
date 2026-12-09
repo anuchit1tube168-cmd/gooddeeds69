@@ -174,3 +174,32 @@ test('แจ้งเตือน นพอ. จากรายงาน: คน
   assert.ok(items[0].lines.some(l => l.includes('ลงซ้ำ')));
   assert.ok(items[0].lines.some(l => l.includes('เกินเพดาน')));
 });
+
+test('ข้อกำหนดเพิ่ม 10 ธ.ค. 2569: หมวด 9 อาจารย์ลงเท่านั้น · มูลนิธิไม่มีคำสั่งห้ามลงหมวด 2 · ลงนามถวายพระพรครั้งละ 1 ชม. ปีละ 10', async () => {
+  const { checkDeed } = await rules();
+  const c9 = checkDeed([], { id: 'deed_c9', categoryId: 9, activityDate: '2026-11-15', hours: 25, description: 'บทบาทพิเศษ' }, NOW);
+  assert.strictEqual(c9.code, 'STAFF_ONLY');
+  assert.strictEqual(checkDeed([], { id: 'deed_c9', categoryId: 9, activityDate: '2026-11-15', hours: 25, description: 'บทบาทพิเศษ', byStaff: true }, NOW).ok, true);
+
+  assert.strictEqual(checkDeed([], { id: 'deed_f1', categoryId: 2, activityDate: '2026-11-10', hours: 8, description: 'ช่วยงานมูลนิธิกระจกเงา' }, NOW).code, 'NEED_ORDER');
+  assert.strictEqual(checkDeed([], { id: 'deed_f2', categoryId: 2, activityDate: '2026-11-10', hours: 8, description: 'ช่วยงานมูลนิธิ ตามคำสั่ง วพอ. ที่ 12/2569' }, NOW).ok, true);
+  assert.strictEqual(checkDeed([], { id: 'deed_f3', categoryId: 5, activityDate: '2026-11-10', hours: 6, description: 'ช่วยงานมูลนิธิ' }, NOW).code, 'DAY_CAP');
+
+  assert.strictEqual(checkDeed([], { id: 'deed_s1', categoryId: 8, activityDate: '2026-11-10', hours: 2, description: 'ลงนาม ถวายพระพร' }, NOW).code, 'SIGN_PER_ENTRY');
+  assert.strictEqual(checkDeed([], { id: 'deed_s2', categoryId: 8, activityDate: '2026-11-10', hours: 1, description: 'ลงนามถวายพระพร' }, NOW).ok, true);
+  const nine = Array.from({ length: 9 }, (_, i) => d('deed_k' + i, 8, `2026-10-${String(i + 1).padStart(2, '0')}`, 1));
+  assert.strictEqual(checkDeed(nine, { id: 'deed_k9', categoryId: 8, activityDate: '2026-11-11', hours: 1, description: 'ลงนามถวายพระพร' }, NOW).ok, true);
+  const ten = nine.concat([d('deed_k9', 8, '2026-11-11', 1)]);
+  assert.strictEqual(checkDeed(ten, { id: 'deed_k10', categoryId: 8, activityDate: '2026-11-12', hours: 1, description: 'ลงนามถวายพระพร' }, NOW).code, 'YEAR_CAP');
+});
+
+test('รายงานตรวจ: ลงชั่วโมงมากกว่าเพื่อนส่วนใหญ่ในกิจกรรมเดียวกัน → เสนอให้ตัด', async () => {
+  const { auditDeeds } = await rules();
+  const peer = (n, h) => ({ id: 'deed_p' + n, studentId: String(7000100 + n), categoryId: 3, activityDate: '2026-11-05', hours: h, description: 'ไหว้ครู', status: 'approved' });
+  const r = auditDeeds([peer(1, 4), peer(2, 4), peer(3, 4), peer(4, 4), peer(5, 8)], { academicYear: 2569, now: NOW });
+  assert.strictEqual(r.hoursOutliers.length, 1);
+  assert.strictEqual(r.hoursOutliers[0].id, 'deed_p5');
+  assert.strictEqual(r.hoursOutliers[0].majorityHours, 4);
+  const mixed = auditDeeds([peer(1, 4), peer(2, 8), peer(3, 6)], { academicYear: 2569, now: NOW });
+  assert.strictEqual(mixed.hoursOutliers.length, 0);
+});

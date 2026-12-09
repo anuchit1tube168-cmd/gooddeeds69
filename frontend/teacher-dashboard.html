@@ -995,7 +995,7 @@
   <script src="data/carry_forward_data.js?v=20261106-live-v3"></script>
   <script src="data/deeds_data.js?v=20261106-live-v3"></script>
   <script src="data/app_settings.js?v=20261106-live-v3"></script>
-  <script src="app.js?v=20261209-viewer"></script>
+  <script src="app.js?v=20261210-rules"></script>
   <script src="gateway-config.js?v=20260908"></script>
   <script src="gateway-client.js?v=20260922-v3-login"></script>
   <script src="liff-sdk.js?v=20261117-flicker"></script>
@@ -1515,7 +1515,7 @@
 
     // ===== ยืนยันตัวตนผู้ตรวจ (LINE / รหัสผู้ตรวจ) =====
     // ===== โหมดดูอย่างเดียว (น.แอดมิน) — ดูและพิมพ์ได้ ปุ่มอนุมัติ/แก้ไข/ลบ/ส่งข้อความถูกซ่อนและปิดการทำงาน =====
-    const VIEWER_BLOCKED = ['quickApprove', 'approveAll', 'triApproveOne', 'triApproveSelected', 'openLiveSigModal', 'confirmLiveSigApproval',
+    const VIEWER_BLOCKED = ['auditCut', 'auditCutAll', 'quickApprove', 'approveAll', 'triApproveOne', 'triApproveSelected', 'openLiveSigModal', 'confirmLiveSigApproval',
       'openRejectModal', 'confirmReject', 'rejectFromSigModal', 'teacherRevokeDeed', 'auditMerge', 'auditDelete', 'backfillDhash',
       'setStaff', 'saveStuProfile', 'toggleStuEdit', 'executeLineBroadcast', 'shareBroadcastToLineGroups', 'sendReportToTelegram'];
     function enterViewerMode() {
@@ -1683,6 +1683,23 @@
       if (typeof showToast === 'function') showToast(ok ? `ลบแล้ว (โดย ${j.by})` : 'ลบไม่สำเร็จ: ' + (j.message || j.code || ''), ok ? 'success' : 'warning');
       if (ok) loadAudit(false);
     }
+    async function auditCut(sid, id, hours, why) {
+      if (!confirm(`ตัดชั่วโมงรายการนี้เหลือ ${hours} ชม.?\nเหตุผล: ${why}`)) return;
+      const { ok, j } = await auditAdmin({ op: 'set_hours', studentId: sid, deedId: id, hours, reason: why });
+      if (typeof showToast === 'function') showToast(ok ? `ตัดแล้ว ${j.from} → ${j.to} ชม.` : 'ตัดไม่สำเร็จ: ' + (j.message || j.code || ''), ok ? 'success' : 'warning');
+      if (ok) loadAudit(false);
+    }
+    async function auditCutAll() {
+      const list = window.__cutAll || [];
+      if (!list.length || !confirm(`ตัดชั่วโมง ${list.length} รายการให้เท่าเพื่อนส่วนใหญ่ที่ทำกิจกรรมเดียวกัน?`)) return;
+      let done = 0, fail = 0;
+      for (const x of list) {
+        const { ok } = await auditAdmin({ op: 'set_hours', studentId: x.sid, deedId: x.id, hours: x.h, reason: x.why });
+        ok ? done++ : fail++;
+      }
+      if (typeof showToast === 'function') showToast(`ตัดแล้ว ${done} รายการ${fail ? ` · ไม่สำเร็จ ${fail}` : ''}`, fail ? 'warning' : 'success');
+      loadAudit(false);
+    }
     async function auditMerge(sid, keepId, ids) {
       if (!confirm(`รวม ${ids.length} รายการเป็นรายการเดียว (ชั่วโมงรวมไม่เกินเพดานต่อวันของหมวด) แล้วลบรายการที่เหลือ?`)) return;
       const { ok, j } = await auditAdmin({ op: 'merge', studentId: sid, keepId, deedIds: ids });
@@ -1748,6 +1765,17 @@
             }).join('');
             return [auditWho(d.studentId), `${auditEsc(AUDIT_CAT[d.categoryId] || d.categoryId)}<br>${d.date}`, items];
           }));
+        const cutBtn = (sid, id, h, why) => `<button class="btn btn-sm" style="background:#b45309;color:#fff" onclick="auditCut('${auditEsc(sid)}','${auditEsc(id)}',${Number(h)},'${auditEsc(why)}')">ตัดเหลือ ${h} ชม.</button>`;
+        const outl = r.hoursOutliers || [];
+        if (outl.length) {
+          window.__cutAll = outl.map(o => ({ sid: o.studentId, id: o.id, h: o.majorityHours, why: `กิจกรรมเดียวกัน เพื่อนส่วนใหญ่ลง ${o.majorityHours} ชม.` }));
+          html += `<div style="margin:0 0 6px"><button class="btn btn-sm" style="background:#b45309;color:#fff" onclick="auditCutAll()">✂️ ตัดทั้งหมด ${outl.length} รายการให้เท่าเพื่อนส่วนใหญ่</button></div>`;
+        }
+        html += auditTable('✂️ ลงชั่วโมงมากกว่าเพื่อนที่ทำกิจกรรมเดียวกัน (หมวด+วันเดียวกัน ≥3 คน)', '#b45309', ['นักเรียน', 'หมวด / วันที่', 'รายละเอียด', 'ลง / ส่วนใหญ่', ''],
+          outl.map(o => [auditWho(o.studentId), `${auditEsc(AUDIT_CAT[o.categoryId] || o.categoryId)}<br>${o.date}`, auditEsc(o.description || '-'),
+            `<strong>${o.hours}</strong> / ${o.majorityHours} ชม.<br><span style="opacity:.7">${o.majorityCount} ใน ${o.peers} รายการ</span>`, cutBtn(o.studentId, o.id, o.majorityHours, `กิจกรรมเดียวกัน เพื่อนส่วนใหญ่ลง ${o.majorityHours} ชม.`)]));
+        html += auditTable('⚖️ ผิดเกณฑ์หมวด (มูลนิธิไม่มีคำสั่ง · ลงนามถวายพระพรเกิน 1 ชม.)', '#b45309', ['นักเรียน', 'วันที่', 'ชม.', 'ปัญหา', ''],
+          (r.ruleBreaks || []).map(b => [auditWho(b.studentId), b.date || '-', b.hours, auditEsc(b.why), b.suggestHours < b.hours ? cutBtn(b.studentId, b.id, b.suggestHours, b.why) : '']));
         html += auditTable('🔴 เกินเพดานภาค/ปี', '#dc2626', ['นักเรียน', 'หมวด', 'ช่วง', 'ใช้ไป / เพดาน'],
           r.overCap.map(o => [auditWho(o.studentId), auditEsc(AUDIT_CAT[o.categoryId] || o.categoryId), auditEsc(o.scope), o.count != null ? `${o.count}/${o.limit} ครั้ง` : `${o.hours}/${o.limit} ชม.`]));
         html += auditTable('🟠 ข้อมูลไม่ถูกต้อง', '#f59e0b', ['นักเรียน', 'วันที่', 'ชม.', 'ปัญหา'],
