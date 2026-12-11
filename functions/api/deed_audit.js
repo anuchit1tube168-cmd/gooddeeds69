@@ -1,21 +1,24 @@
 // รายงานตรวจความดีทั้งระบบ: ลงซ้ำ · เกินเพดาน · ข้อมูลผิดรูปแบบ · กิจกรรมเดียวกันหลายคน (ใครทำที่ไหน) · ความถี่รายหมวด
 // GET  /api/deed_audit?academicYear=2569           (X-Admin-Key) → JSON สำหรับหน้าอาจารย์
 // POST /api/deed_audit {notify:true}                (X-Admin-Key หรือ gatewayKey จากทริกเกอร์รายสัปดาห์ใน Apps Script) → ส่งสรุปเข้า Telegram
-import { CORS, json, staffOf, staffWriterOf, safeEqual, callGas } from './_gateway.js';
+import { CORS, json, staffOf, staffWriterOf, staffSeesSid, safeEqual, callGas } from './_gateway.js';
 import { auditDeeds, photoDuplicates, similarPhotos, RULES } from './_deed_rules.js';
 import { academicYearBE } from './_year.js';
 import { fetchDeeds } from './_deed_store.js';
 
 export const onRequestOptions = () => new Response(null, { status: 204, headers: CORS });
 
-async function build(env, year) {
-  const [deeds, ph] = await Promise.all([
+async function build(env, year, me = null) {
+  const [all, ph] = await Promise.all([
     fetchDeeds(env, '', 20000),
     callGas(env, { action: 'deedphoto_hashes' }).catch(() => null),
   ]);
-  if (!deeds) return null;
+  if (!all) return null;
+  // น.แอดมิน (ผู้ดูอย่างเดียว) เห็นรายงานเฉพาะรุ่นของตนเอง
+  const deeds = me && me.role === 'viewer' ? all.filter(d => staffSeesSid(me, d.studentId || d.student_id)) : all;
   const report = auditDeeds(deeds, { academicYear: year });
-  const photos = ph && ph.status === 'success' && Array.isArray(ph.photos) ? ph.photos : null;
+  const photos0 = ph && ph.status === 'success' && Array.isArray(ph.photos) ? ph.photos : null;
+  const photos = photos0 && me && me.role === 'viewer' ? photos0.filter(p => staffSeesSid(me, p.studentId)) : photos0;
   report.duplicatePhotos = photos ? photoDuplicates(photos.filter(p => p.hash), deeds) : [];
   report.similarPhotos = photos ? similarPhotos(photos, deeds) : [];
   report.photoCheck = photos ? { checked: photos.length, pending: ph.pending || 0, withDhash: photos.filter(p => p.dhash).length, needDhash: Array.isArray(ph.needDhash) ? ph.needDhash : [] } : { unavailable: true };
@@ -25,9 +28,10 @@ async function build(env, year) {
 }
 
 export async function onRequestGet({ request, env }) {
-  if (!(await staffOf(request, env))) return json({ status: 'error', code: 'FORBIDDEN' }, 403);
+  const me = await staffOf(request, env);
+  if (!me) return json({ status: 'error', code: 'FORBIDDEN' }, 403);
   const year = Number(new URL(request.url).searchParams.get('academicYear')) || academicYearBE();
-  const report = await build(env, year);
+  const report = await build(env, year, me);
   if (!report) return json({ status: 'error', code: 'DEEDS_UNAVAILABLE' }, 503);
   return json({ status: 'success', report });
 }

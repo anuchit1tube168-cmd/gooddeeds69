@@ -995,7 +995,7 @@
   <script src="data/carry_forward_data.js?v=20261106-live-v3"></script>
   <script src="data/deeds_data.js?v=20261106-live-v3"></script>
   <script src="data/app_settings.js?v=20261106-live-v3"></script>
-  <script src="app.js?v=20261210-rules"></script>
+  <script src="app.js?v=20261211-scope"></script>
   <script src="gateway-config.js?v=20260908"></script>
   <script src="gateway-client.js?v=20260922-v3-login"></script>
   <script src="liff-sdk.js?v=20261117-flicker"></script>
@@ -1450,6 +1450,11 @@
     function loadData() {
       pendingDeeds = App.getAllPendingDeeds();
       allSummary = App.getAllStudentsSummary();
+      // น.แอดมิน (ผู้ดูอย่างเดียว) เห็นเฉพาะรุ่นของตนเอง
+      if (App.isViewerOnly && App.isViewerOnly()) {
+        const sc = (App.staffToken() || {}).scope || '';
+        allSummary = allSummary.filter(s => String(s.student_id || s.studentId || s.id || '').slice(0, 2) === sc);
+      }
 
       const fltAll = document.getElementById('flt-all');
       if (fltAll) fltAll.textContent = `ทั้งหมด (${allSummary.length})`;
@@ -1524,6 +1529,13 @@
       const css = VIEWER_BLOCKED.map(n => `body.viewer-mode [onclick^="${n}("]`).join(',') +
         ',body.viewer-mode #sb-broadcast,body.viewer-mode #tb-broadcast,body.viewer-mode #nav-settings,body.viewer-mode .staff-team-card{display:none!important}';
       const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+      // เห็นเฉพาะนักเรียนรุ่นของตนเอง (ข้อมูลความดีจากเซิร์ฟเวอร์ถูกกรองตามรุ่นอยู่แล้ว)
+      const tk = App.staffToken && App.staffToken();
+      const scope = tk && tk.scope;
+      if (scope && Array.isArray(globalThis.STUDENTS_DATA)) {
+        const keep = globalThis.STUDENTS_DATA.filter(s => String(s.student_id || '').slice(0, 2) === scope);
+        globalThis.STUDENTS_DATA.length = 0; keep.forEach(s => globalThis.STUDENTS_DATA.push(s));
+      }
       VIEWER_BLOCKED.forEach(n => { window[n] = () => { if (typeof showToast === 'function') showToast('🔒 สิทธิ์ดูและพิมพ์อย่างเดียว — ไม่สามารถอนุมัติ/แก้ไขได้', 'warning'); }; });
     }
 
@@ -1536,7 +1548,7 @@
       if (tok && tok.role === 'viewer') {
         enterViewerMode();
         el.style.borderLeftColor = '#2b6cb0';
-        el.innerHTML = `👁️ <strong>ผู้ดูข้อมูล: ${auditEsc(tok.name || '')}</strong> <span style="opacity:.75;font-size:.85rem">(ดูและพิมพ์รายงานได้อย่างเดียว · ใช้ได้ถึง ${new Date(tok.exp).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} น.)</span>
+        el.innerHTML = `👁️ <strong>ผู้ดูข้อมูล: ${auditEsc(tok.name || '')}${tok.scope ? ' · รุ่น ' + auditEsc(tok.scope) : ''}</strong> <span style="opacity:.75;font-size:.85rem">(ดูและพิมพ์ได้อย่างเดียว เฉพาะรุ่นของตนเอง · ใช้ได้ถึง ${new Date(tok.exp).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} น.)</span>
           <button class="btn btn-outline btn-sm" style="margin-left:8px" onclick="staffLogout()">ออกจากระบบ</button>`;
         return;
       }
@@ -1630,7 +1642,7 @@
         box.innerHTML = !j.staff.length ? '<div style="opacity:.75">ยังไม่มีคำขอ — ให้อาจารย์เปิดหน้านี้ใน LINE แล้วกด "เข้าด้วย LINE" ระบบจะส่งคำขอมาที่นี่</div>'
           : `<table style="width:100%;border-collapse:collapse;font-size:.85rem"><tbody>${j.staff.map(st => `<tr>
               <td style="padding:6px;border-bottom:1px solid var(--card-border)">${auditEsc(st.name || '-')}</td>
-              <td style="padding:6px;border-bottom:1px solid var(--card-border)">${label[st.status] || auditEsc(st.status)}</td>
+              <td style="padding:6px;border-bottom:1px solid var(--card-border)">${label[st.status] || auditEsc(st.status)}${st.status === 'viewer' && st.scope ? ' · รุ่น ' + auditEsc(st.scope) : ''}</td>
               <td style="padding:6px;border-bottom:1px solid var(--card-border);opacity:.75">${st.by ? 'โดย ' + auditEsc(st.by) : ''}</td>
               <td style="padding:6px;border-bottom:1px solid var(--card-border);text-align:right;white-space:nowrap">
                 ${st.status !== 'active' ? `<button class="btn btn-sm" style="background:#2f7d4f;color:#fff" onclick="setStaff('${auditEsc(st.lineUserId)}','active')">ผู้ตรวจ</button>` : ''}
@@ -1642,11 +1654,18 @@
       }
     }
     async function setStaff(uid, status) {
+      // น.แอดมิน ดู/พิมพ์ได้เฉพาะรุ่นของตนเอง → ต้องระบุรุ่น
+      let scope = '';
+      if (status === 'viewer') {
+        scope = (prompt('น.แอดมินคนนี้อยู่รุ่นไหน? (ดูได้เฉพาะรุ่นนี้) เช่น 66, 67, 68, 69', '') || '').trim();
+        if (!scope) return;
+        if (!/^\d{2}$/.test(scope)) { alert('ระบุรุ่นเป็นตัวเลข 2 หลัก เช่น 66'); return; }
+      }
       const q = status === 'active' ? 'อนุมัติบัญชีนี้เป็นผู้ตรวจ? (อนุมัติ/แก้ไขความดีได้ และเห็นรายละเอียดของนักเรียนทุกคน)'
-        : status === 'viewer' ? 'ให้สิทธิ์ดูและพิมพ์อย่างเดียว? (เห็นรายละเอียดของนักเรียนทุกคน แต่อนุมัติ/แก้ไขไม่ได้)'
+        : status === 'viewer' ? `ให้สิทธิ์ดูและพิมพ์อย่างเดียว เฉพาะรุ่น ${scope}? (อนุมัติ/แก้ไขไม่ได้ และไม่เห็นรุ่นอื่น)`
         : 'ระงับสิทธิ์ของบัญชีนี้?';
       if (!confirm(q)) return;
-      const res = await fetch('/api/staff_auth', { method: 'POST', headers: { 'Content-Type': 'application/json', ...App.adminKeyHeader() }, body: JSON.stringify({ op: 'set', lineUserId: uid, status }) });
+      const res = await fetch('/api/staff_auth', { method: 'POST', headers: { 'Content-Type': 'application/json', ...App.adminKeyHeader() }, body: JSON.stringify({ op: 'set', lineUserId: uid, status, scope }) });
       const j = await res.json().catch(() => ({}));
       if (!res.ok) alert(j.message || j.code || 'บันทึกไม่สำเร็จ');
       loadStaffTeam();

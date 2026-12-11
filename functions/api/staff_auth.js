@@ -39,7 +39,9 @@ export async function onRequestPost({ request, env }) {
     const me = await staffWriterOf(request, env);
     if (!me) return json({ status: 'error', code: 'FORBIDDEN' }, 403);
     if (me.by === 'line' && me.uid === body.lineUserId) return json({ status: 'error', code: 'STAFF_SELF_CHANGE', message: 'เปลี่ยนสถานะของตัวเองไม่ได้' }, 400);
-    const r = await callGas(env, { action: 'staff_set', lineUserId: String(body.lineUserId || ''), status: String(body.status || ''), by: me.name });
+    const scope = String(body.scope || '');
+    if (String(body.status) === 'viewer' && !/^\d{2}$/.test(scope)) return json({ status: 'error', code: 'STAFF_SCOPE_REQUIRED', message: 'ต้องระบุรุ่นที่ดูได้ (เช่น 66)' }, 400);
+    const r = await callGas(env, { action: 'staff_set', lineUserId: String(body.lineUserId || ''), status: String(body.status || ''), scope, by: me.name });
     return json(r, r && r.status === 'success' ? 200 : 400);
   }
 
@@ -61,7 +63,12 @@ export async function onRequestPost({ request, env }) {
       name: who.name }, 403);
   }
   const role = staff.status === 'viewer' ? 'viewer' : 'staff';
-  const token = await signStaffToken(env, { uid: who.uid, name: staff.name || who.name, role });
+  // น.แอดมิน (viewer) ดูได้เฉพาะรุ่นของตนเอง — ไม่มีรุ่นกำหนด = ยังเข้าไม่ได้ (fail closed)
+  const scope = role === 'viewer' ? String(staff.scope || '') : '';
+  if (role === 'viewer' && !/^\d{2}$/.test(scope)) {
+    return json({ status: 'pending', code: 'STAFF_SCOPE_MISSING', message: 'ยังไม่ได้กำหนดรุ่นที่ดูได้ — ให้อาจารย์กด "ดู/พิมพ์ (น.แอดมิน)" แล้วระบุรุ่นอีกครั้ง', name: who.name }, 403);
+  }
+  const token = await signStaffToken(env, { uid: who.uid, name: staff.name || who.name, role, scope });
   if (!token) return json({ status: 'error', code: 'RUN_NOT_CONFIGURED' }, 503);
-  return json({ status: 'success', token, role, name: staff.name || who.name, expiresInHours: STAFF_TOKEN_HOURS });
+  return json({ status: 'success', token, role, scope, name: staff.name || who.name, expiresInHours: STAFF_TOKEN_HOURS });
 }

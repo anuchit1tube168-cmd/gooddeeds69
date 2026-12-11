@@ -3,7 +3,7 @@
  * GET /api/review_queue → รายการรออนุมัติทั้งหมด พร้อมธงเตือนจากกฎข้อกำหนดฯ ๒๕๖๙ และการตรวจรูป/ข้อความซ้ำ
  *   level: 'block' = ผิดกฎ (เกินเพดาน/ลงซ้ำ) ไม่ควรอนุมัติ · 'warn' = ควรเปิดดูก่อน · 'ok' = ปกติ อนุมัติเป็นชุดได้
  */
-import { CORS, json, staffOf, callGas } from './_gateway.js';
+import { CORS, json, staffOf, staffSeesSid, callGas } from './_gateway.js';
 import { checkDeed, usageOf, normDate, normText, photoDuplicates, similarPhotos, RULES } from './_deed_rules.js';
 import { fetchDeeds } from './_deed_store.js';
 
@@ -80,6 +80,10 @@ export async function onRequestGet({ request, env }) {
     callGas(env, { action: 'deedphoto_hashes' }).catch(() => null),
   ]);
   if (!deeds) return json({ status: 'error', code: 'DEEDS_UNAVAILABLE' }, 503);
-  const photos = ph && ph.status === 'success' && Array.isArray(ph.photos) ? ph.photos : null;
-  return json({ status: 'success', reviewer: me.name, ...buildQueue(deeds, photos) });
+  const photos0 = ph && ph.status === 'success' && Array.isArray(ph.photos) ? ph.photos : null;
+  // น.แอดมิน (ผู้ดูอย่างเดียว) เห็นเฉพาะรุ่นของตนเอง
+  const mine = (sid) => staffSeesSid(me, sid);
+  const scoped = me.role === 'viewer' ? deeds.filter(d => mine(d.studentId || d.student_id)) : deeds;
+  const photos = photos0 && me.role === 'viewer' ? photos0.filter(p => mine(p.studentId)) : photos0;
+  return json({ status: 'success', reviewer: me.name, scope: me.scope || '', ...buildQueue(scoped, photos) });
 }

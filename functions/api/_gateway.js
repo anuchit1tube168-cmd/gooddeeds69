@@ -33,11 +33,12 @@ async function staffKey(env) {
 }
 
 // role: 'staff' = ผู้ตรวจ (อนุมัติ/แก้ไขได้) · 'viewer' = ดูและพิมพ์ได้อย่างเดียว (เช่น น.แอดมิน)
-export async function signStaffToken(env, { uid, name, role = 'staff' }, now = Date.now()) {
+export async function signStaffToken(env, { uid, name, role = 'staff', scope = '' }, now = Date.now()) {
   const key = await staffKey(env);
   if (!key) return null;
   const r = role === 'viewer' ? 'viewer' : 'staff';
-  const body = b64uText(JSON.stringify({ uid, name, role: r, exp: now + STAFF_TOKEN_HOURS * 3600 * 1000 }));
+  const sc = r === 'viewer' && /^\d{2}$/.test(String(scope)) ? String(scope) : '';
+  const body = b64uText(JSON.stringify({ uid, name, role: r, scope: sc, exp: now + STAFF_TOKEN_HOURS * 3600 * 1000 }));
   const sig = b64u(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(body)));
   return body + '.' + sig;
 }
@@ -52,7 +53,10 @@ export async function verifyStaffToken(env, token, now = Date.now()) {
     if (!safeEqual(sig, expect)) return null;
     const data = JSON.parse(fromB64u(body));
     if (!data || !data.uid || !(data.exp > now)) return null;
-    return { uid: String(data.uid), name: String(data.name || 'ผู้ตรวจ'), role: data.role === 'viewer' ? 'viewer' : 'staff', exp: data.exp };
+    const role = data.role === 'viewer' ? 'viewer' : 'staff';
+    const scope = /^\d{2}$/.test(String(data.scope || '')) ? String(data.scope) : '';
+    if (role === 'viewer' && !scope) return null; // ผู้ดูต้องมีรุ่นกำหนดเสมอ
+    return { uid: String(data.uid), name: String(data.name || 'ผู้ตรวจ'), role, scope, exp: data.exp };
   } catch (_) { return null; }
 }
 
@@ -62,7 +66,16 @@ export async function staffOf(request, env) {
   const t = request.headers.get('X-Staff-Token');
   if (!t) return null;
   const v = await verifyStaffToken(env, t);
-  return v ? { by: 'line', uid: v.uid, name: v.name, role: v.role } : null;
+  return v ? { by: 'line', uid: v.uid, name: v.name, role: v.role, scope: v.scope } : null;
+}
+
+// รุ่นของนักเรียนจากเลขประจำตัว (2 หลักแรก เช่น 6603754 → 66)
+export function classOfSid(sid) { return String(sid || '').trim().slice(0, 2); }
+// ผู้ดูอย่างเดียว (น.แอดมิน) เห็นเฉพาะนักเรียนในรุ่นของตน · ผู้ตรวจ/รหัสผู้ดูแล เห็นทุกคน
+export function staffSeesSid(me, sid) {
+  if (!me) return false;
+  if (me.role !== 'viewer') return true;
+  return !!me.scope && classOfSid(sid) === me.scope;
 }
 
 // ผู้ที่แก้ไขข้อมูลได้ (ไม่รวมผู้ดูอย่างเดียว) — ใช้กับทุกคำสั่งที่เขียน/ลบ/อนุมัติ

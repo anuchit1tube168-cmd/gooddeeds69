@@ -12,7 +12,7 @@
  *   GAS_URL          URL Web App เดิม
  * ถ้าไม่ได้ตั้ง secret ระบบจะปฏิเสธ (fail closed) — ไม่มีค่า default ในโค้ด
  */
-import { staffOf, staffWriterOf } from './_gateway.js';
+import { staffOf, staffWriterOf, staffSeesSid } from './_gateway.js';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -68,6 +68,9 @@ export async function onRequestGet({ request, env }) {
     if (url.searchParams.get('all') === '1') {
       if (!(await isAdmin(request, env))) return json({ status: 'error', code: 'ADMIN_KEY_REQUIRED' }, 401);
       const r = await callGas(env, { action: 'run_list' });
+      // น.แอดมิน (ผู้ดูอย่างเดียว) เห็นผลวิ่งเฉพาะรุ่นของตนเอง
+      const me = await staffOf(request, env);
+      if (me && me.role === 'viewer' && Array.isArray(r.runs)) r.runs = r.runs.filter(x => staffSeesSid(me, x.studentId));
       return json(r, statusFor(r));
     }
     if (!/^\d{7}$/.test(studentId)) return json({ status: 'error', code: 'invalid_student' }, 400);

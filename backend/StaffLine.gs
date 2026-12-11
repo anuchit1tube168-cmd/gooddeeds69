@@ -1,10 +1,12 @@
 /**
  * StaffLine.gs — รายชื่อผู้ตรวจ (อาจารย์) ที่เข้าระบบด้วย LINE
- * ชีต StaffLine_2569: LINE User ID | ชื่อ (จาก LINE) | สถานะ (pending/active/viewer/revoked) — viewer = ดูและพิมพ์ได้อย่างเดียว | ขอเมื่อ | อนุมัติ/เปลี่ยนโดย | เปลี่ยนเมื่อ
+ * ชีต StaffLine_2569: LINE User ID | ชื่อ (จาก LINE) | สถานะ (pending/active/viewer/revoked) — viewer = ดูและพิมพ์ได้อย่างเดียว | ขอเมื่อ | อนุมัติ/เปลี่ยนโดย | เปลี่ยนเมื่อ | รุ่นที่ดูได้
+ * viewer (น.แอดมิน) ดูได้เฉพาะรุ่นของตนเอง (เช่น 66) — อาจารย์กำหนดตอนให้สิทธิ์
  * เรียกจาก Cloudflare ผ่าน runTrackerHandle_ (ตรวจ gatewayKey แล้ว) — ยืนยันตัวตน LINE ทำที่ Cloudflare ก่อนส่งมา
  */
 var STAFF_SHEET_ = 'StaffLine_2569';
-var STAFF_HEADERS_ = ['LINE User ID', 'ชื่อ (จาก LINE)', 'สถานะ', 'ขอเมื่อ', 'อนุมัติ/เปลี่ยนโดย', 'เปลี่ยนเมื่อ'];
+var STAFF_HEADERS_ = ['LINE User ID', 'ชื่อ (จาก LINE)', 'สถานะ', 'ขอเมื่อ', 'อนุมัติ/เปลี่ยนโดย', 'เปลี่ยนเมื่อ', 'รุ่นที่ดูได้'];
+function staffValidScope_(v) { return /^\d{2}$/.test(String(v || '')); }
 
 function staffValidUid_(uid) { return /^U[0-9a-f]{32}$/.test(String(uid || '')); }
 
@@ -17,8 +19,9 @@ function staffFind_(sh, uid) {
 }
 
 function staffRow_(sh, r) {
-  var v = sh.getRange(r, 1, 1, 6).getValues()[0];
-  return { lineUserId: String(v[0]), name: String(v[1]), status: String(v[2]), requestedAt: v[3] ? new Date(v[3]).toISOString() : '', by: String(v[4] || ''), changedAt: v[5] ? new Date(v[5]).toISOString() : '' };
+  var v = sh.getRange(r, 1, 1, 7).getValues()[0];
+  var scope = String(v[6] || '').replace(/^'/, '');
+  return { lineUserId: String(v[0]), name: String(v[1]), status: String(v[2]), requestedAt: v[3] ? new Date(v[3]).toISOString() : '', by: String(v[4] || ''), changedAt: v[5] ? new Date(v[5]).toISOString() : '', scope: staffValidScope_(scope) ? scope : '' };
 }
 
 function staffHandle_(data) {
@@ -52,7 +55,10 @@ function staffHandle_(data) {
       if (['active', 'viewer', 'revoked', 'pending'].indexOf(st) < 0) return { status: 'error', code: 'STAFF_BAD_STATUS' };
       var r3 = staffFind_(sh, uid);
       if (r3 < 0) return { status: 'error', code: 'STAFF_NOT_FOUND' };
+      if (st === 'viewer' && !staffValidScope_(data.scope)) return { status: 'error', code: 'STAFF_SCOPE_REQUIRED' };
       sh.getRange(r3, 3, 1, 4).setValues([[st, sh.getRange(r3, 4).getValue(), runLiteral_(String(data.by || '').slice(0, 80)), new Date()]]);
+      if (sh.getRange(1, 7).getValue() !== STAFF_HEADERS_[6]) sh.getRange(1, 7).setValue(STAFF_HEADERS_[6]);
+      sh.getRange(r3, 7).setValue(st === 'viewer' ? "'" + String(data.scope) : '');
       return { status: 'success', staff: staffRow_(sh, r3) };
     }
     default: return { status: 'error', code: 'STAFF_ACTION_UNKNOWN' };

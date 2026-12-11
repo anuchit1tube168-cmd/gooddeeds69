@@ -1383,7 +1383,7 @@ const App = {
             const res = await fetch('/api/staff_auth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken }) });
             const j = await res.json().catch(() => ({}));
             if (j.status === 'success' && j.token) {
-                localStorage.setItem('gd_staff_token', JSON.stringify({ token: j.token, name: j.name, role: j.role === 'viewer' ? 'viewer' : 'staff', exp: Date.now() + (j.expiresInHours || 12) * 3600000 }));
+                localStorage.setItem('gd_staff_token', JSON.stringify({ token: j.token, name: j.name, role: j.role === 'viewer' ? 'viewer' : 'staff', scope: j.scope || '', exp: Date.now() + (j.expiresInHours || 12) * 3600000 }));
                 return j;
             }
             // ID token ของ LINE หมดอายุ (~1 ชม.) → login ใหม่

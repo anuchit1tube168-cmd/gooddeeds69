@@ -153,7 +153,7 @@ test('review_queue: แยกผิดกฎ / ควรดู / ปกติ �
 
 test('ผู้ดูอย่างเดียว (น.แอดมิน): เข้าได้และอ่านได้ แต่ลบ/แก้/อนุมัติทีมไม่ได้', async () => {
   const g = await mod('_gateway.js');
-  const vt = await g.signStaffToken(env, { uid: UID, name: 'น.แอดมิน ทดสอบ', role: 'viewer' });
+  const vt = await g.signStaffToken(env, { uid: UID, name: 'น.แอดมิน ทดสอบ', role: 'viewer', scope: '70' });
   const st = await g.signStaffToken(env, { uid: UID, name: 'ครูทดสอบ' });
   const h = (t) => req('/', { headers: { 'X-Staff-Token': t } });
   assert.strictEqual((await g.staffOf(h(vt), env)).role, 'viewer');
@@ -165,11 +165,12 @@ test('ผู้ดูอย่างเดียว (น.แอดมิน): �
   const api = await mod('staff_auth.js');
   global.fetch = async (u, o = {}) => {
     if (String(u).includes('api.line.me')) return new Response(JSON.stringify({ sub: UID, name: 'น.แอดมิน' }));
-    return new Response(JSON.stringify({ status: 'success', staff: { lineUserId: UID, name: 'น.แอดมิน', status: 'viewer' } }));
+    return new Response(JSON.stringify({ status: 'success', staff: { lineUserId: UID, name: 'น.แอดมิน', status: 'viewer', scope: '70' } }));
   };
   const r = await (await api.onRequestPost({ request: req('/api/staff_auth', { method: 'POST', body: JSON.stringify({ idToken: 'x' }) }), env })).json();
   assert.strictEqual(r.status, 'success');
   assert.strictEqual(r.role, 'viewer');
+  assert.strictEqual(r.scope, '70');
   assert.strictEqual((await g.verifyStaffToken(env, r.token)).role, 'viewer');
 
   // viewer ลบรายการ / ตั้งสิทธิ์ทีม ไม่ได้
@@ -178,4 +179,28 @@ test('ผู้ดูอย่างเดียว (น.แอดมิน): �
   assert.strictEqual(del.status, 403);
   const set = await api.onRequestPost({ request: req('/api/staff_auth', { method: 'POST', headers: { 'X-Staff-Token': vt }, body: JSON.stringify({ op: 'set', lineUserId: 'U' + 'b'.repeat(32), status: 'active' }) }), env });
   assert.strictEqual(set.status, 403);
+});
+
+test('น.แอดมินเห็นเฉพาะรุ่นตนเอง: token ต้องมีรุ่น · get_deeds/get_all_deeds กรองตามรุ่น', async () => {
+  const g = await mod('_gateway.js');
+  const noScope = await g.signStaffToken(env, { uid: UID, name: 'ไม่มีรุ่น', role: 'viewer' });
+  assert.strictEqual(await g.staffOf(req('/', { headers: { 'X-Staff-Token': noScope } }), env), null);
+  const vt = await g.signStaffToken(env, { uid: UID, name: 'น.แอดมิน', role: 'viewer', scope: '70' });
+  const me = await g.staffOf(req('/', { headers: { 'X-Staff-Token': vt } }), env);
+  assert.strictEqual(me.scope, '70');
+  assert.strictEqual(g.staffSeesSid(me, '7000011'), true);
+  assert.strictEqual(g.staffSeesSid(me, '7100011'), false);
+  const st = await g.staffOf(req('/', { headers: { 'X-Staff-Token': await g.signStaffToken(env, { uid: UID, name: 'ครู' }) } }), env);
+  assert.strictEqual(g.staffSeesSid(st, '7100011'), true);
+
+  const own = { id: 'deed_a1', studentId: '7000011', categoryId: 3, hours: 2, status: 'approved', activityDate: '2026-11-01', description: 'x' };
+  const other = { id: 'deed_b1', studentId: '7100011', categoryId: 3, hours: 2, status: 'approved', activityDate: '2026-11-01', description: 'y' };
+  global.fetch = async () => new Response(JSON.stringify({ status: 'success', deeds: [own, other], data: [own, other] }));
+  const all = await mod('get_all_deeds.js');
+  const res = await all.onRequestGet({ request: req('/api/get_all_deeds', { headers: { 'X-Staff-Token': vt } }), env });
+  const list = await res.json();
+  assert.deepStrictEqual(list.map(d => d.studentId), ['7000011']);
+  const one = await mod('get_deeds.js');
+  const denied = await one.onRequestGet({ request: req('/api/get_deeds?studentId=7100011', { headers: { 'X-Staff-Token': vt } }), env });
+  assert.strictEqual(denied.status, 403);
 });

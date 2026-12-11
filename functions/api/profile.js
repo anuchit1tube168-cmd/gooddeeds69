@@ -7,13 +7,13 @@
  * หมายเหตุความปลอดภัย: ระบบล็อกอินนักเรียนยังเป็นฝั่ง browser จึงตรวจได้แค่ header ที่ส่งมา
  * (ระดับเดียวกับ API ความดีเดิม) — ข้อมูลในหน้านี้จึงจำกัดเฉพาะข้อมูลแนะนำตัว/ติดต่อ ไม่รับรหัสผ่าน
  */
-import { CORS, json, staffOf, validSid, callGas, statusFor } from './_gateway.js';
+import { CORS, json, staffOf, staffSeesSid, validSid, callGas, statusFor } from './_gateway.js';
 
 const MAX_BODY = 8000;
 
 async function canAccess(request, env, sid, write = false) {
   const me = await staffOf(request, env);
-  if (me && (!write || me.role !== 'viewer')) return 'admin';
+  if (me && (!write || me.role !== 'viewer') && staffSeesSid(me, sid)) return 'admin';
   const hdr = String(request.headers.get('X-GoodDeeds-Student-Id') || '').trim();
   return hdr && hdr === sid ? 'student' : '';
 }
