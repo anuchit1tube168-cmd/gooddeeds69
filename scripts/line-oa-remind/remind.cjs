@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // โปรแกรมเตือนชั่วโมงความดีรายคนผ่านหน้าแชต LINE OA (ไม่ใช้โควตาข้อความ API)
-// วิธีใช้: ดับเบิลคลิก scripts/line-oa-remind.command (หรือ node scripts/line-oa-remind/remind.cjs [--send] [--only 6903948,6703865] [--limit 5])
+// วิธีใช้: ดับเบิลคลิก scripts/line-oa-remind.command (หรือ node scripts/line-oa-remind/remind.cjs [--send] [--only <รหัส7หลัก,รหัส7หลัก>] [--limit 5])
 // ค่าเริ่มต้นเป็นโหมดดูรายชื่อ (ไม่ส่ง) — ส่งจริงเมื่อใส่ --send แล้วพิมพ์ยืนยันอีกครั้ง
 'use strict';
 
