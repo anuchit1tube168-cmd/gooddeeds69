@@ -61,21 +61,16 @@ async function chatTitle(page) {
 }
 
 async function sendOne(page, row, text) {
-  // 1) ค้นห้องแชตด้วยรหัส นพอ.
-  let box = page.locator('input[placeholder="ค้นหา"]').first();
-  if (!(await box.isVisible().catch(() => false))) {
-    await page.locator('i.fa-search, button:has(i[class*="search"]), [class*="search"] button').first().click({ timeout: 5000 }).catch(() => {});
-    box = page.locator('input[placeholder="ค้นหา"]').first();
-  }
+  // 1) ค้นห้องแชตด้วยรหัส นพอ. (ช่องค้นหาแสดงเมื่อหน้าต่างกว้างพอ — เปิดหน้าต่าง 1280px)
+  const box = page.locator('input[placeholder="ค้นหา"]').first();
+  await box.waitFor({ state: 'visible', timeout: 10000 });
+  await box.fill('');
   await box.fill(row.sid);
   await box.press('Enter');
-  const hit = page.locator('a[href*="/chat/U"], [class*="chatlist"] a, [class*="list-group"] a').filter({ hasText: row.sid }).first();
-  try { await hit.click({ timeout: 8000 }); }
-  catch { // รายการค้นหาบางครั้งแสดงแค่รูป → กดรายการแรกของผลค้นหา
-    const first = page.locator('a[href*="/chat/U"]').first();
-    if (!(await first.count())) return { ok: false, code: 'NO_CHAT' };
-    await first.click();
-  }
+  const item = page.locator('.chatlist .list-group-item').filter({ hasText: row.sid }).first();
+  try { await item.waitFor({ state: 'visible', timeout: 8000 }); }
+  catch { return { ok: false, code: 'NO_CHAT' }; }
+  await item.locator('a').first().click();
   await sleep(2500);
 
   // 2) ยืนยันว่าเป็นห้องของคนนี้จริง (ชื่อห้องขึ้นต้นด้วยรหัส 7 หลัก)
@@ -85,17 +80,25 @@ async function sendOne(page, row, text) {
   // 3) เปิดแชทแบบแมนนวล (ช่วงตอบอัตโนมัติ) แล้วพิมพ์ข้อความ
   const manual = page.getByRole('button', { name: 'แชทแบบแมนนวล' });
   if (await manual.isVisible().catch(() => false)) { await manual.click(); await sleep(800); }
-  const input = page.locator('textarea[placeholder^="Command"], [placeholder^="Command + Enter"]').first();
+  // ช่องพิมพ์เป็น custom element <textarea-ex> — คลิกให้โฟกัสแล้วพิมพ์ผ่านคีย์บอร์ด
+  const input = page.locator('[placeholder^="Command + Enter"]').first();
   await input.click();
-  await input.fill(text);
-  const typed = await input.inputValue().catch(() => '');
-  if (!typed.includes(row.sid)) return { ok: false, code: 'TYPE_FAILED', title };
+  const valueOf = () => page.evaluate(() => {
+    const v = document.activeElement && document.activeElement.value;
+    return Array.isArray(v) ? String(v[0] || '') : String(v || '');
+  });
+  if ((await valueOf()).trim()) return { ok: false, code: 'BOX_NOT_EMPTY', title }; // มีข้อความค้าง — ไม่ส่งทับ
+  // นับข้อความเตือนเดิมในห้องไว้ก่อน (เคยส่งแล้วจะมีอยู่) เพื่อยืนยันว่าข้อความใหม่ขึ้นจริง
+  const marker = `(${row.sid})\n`;
+  const count = async () => (await page.locator('body').innerText()).split(marker).length - 1;
+  const before = await count();
+  await page.keyboard.insertText(text);
+  if (!(await valueOf()).includes(`(${row.sid})`)) return { ok: false, code: 'TYPE_FAILED', title };
 
-  // 4) ส่ง แล้วตรวจว่าข้อความขึ้นในห้อง
-  await input.press(process.platform === 'darwin' ? 'Meta+Enter' : 'Control+Enter');
-  await sleep(1500);
-  const body = await page.locator('body').innerText();
-  const sent = body.includes(`(${row.sid})\n`) && (await input.inputValue().catch(() => '')) === '';
+  // 4) ส่ง (Command+Enter) แล้วตรวจว่าข้อความขึ้นในห้องและช่องพิมพ์ว่าง
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+Enter' : 'Control+Enter');
+  await sleep(1800);
+  const sent = (await count()) > before && !(await valueOf()).trim();
   return sent ? { ok: true, title } : { ok: false, code: 'NOT_CONFIRMED', title };
 }
 
