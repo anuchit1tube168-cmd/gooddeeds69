@@ -1,0 +1,8 @@
+{
+  "name": "line-oa-remind",
+  "private": true,
+  "description": "เตือนชั่วโมงความดีรายคนผ่านหน้าแชต LINE OA (รันบนเครื่องผู้ดูแล)",
+  "dependencies": {
+    "playwright-core": "1.66.0"
+  }
+}
