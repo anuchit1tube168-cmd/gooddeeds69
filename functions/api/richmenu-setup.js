@@ -5,6 +5,7 @@
  * ต้องส่ง X-Admin-Key = RUN_ADMIN_KEY; token LINE อยู่ฝั่ง server เท่านั้น
  */
 import { MENUS, MENU_PREFIX } from './_richmenu_def.js';
+import { effectiveLineToken } from './_line.js';
 
 const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
 function safeEqual(a, b) {
@@ -13,14 +14,7 @@ function safeEqual(a, b) {
   let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0;
 }
 async function lineToken(env) {
-  if (env.LINE_CHANNEL_ACCESS_TOKEN) return env.LINE_CHANNEL_ACCESS_TOKEN;
-  // Channel ID ไม่ใช่ความลับ (ใช้ค่าเดียวกับ approve_deed.js); Channel Secret ต้องมาจาก Cloudflare secret เท่านั้น
-  const channelId = env.LINE_CHANNEL_ID || '1654464250';
-  if (!env.LINE_CHANNEL_SECRET) return '';
-  const r = await fetch('https://api.line.me/v2/oauth/accessToken', { method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ grant_type: 'client_credentials', client_id: channelId, client_secret: env.LINE_CHANNEL_SECRET }) });
-  return r.ok ? ((await r.json()).access_token || '') : '';
+  return effectiveLineToken(env);
 }
 async function line(token, method, path, body, host = 'https://api.line.me') {
   const isImage = body instanceof ArrayBuffer;

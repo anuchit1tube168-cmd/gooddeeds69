@@ -3,6 +3,7 @@
  * ระบบตอบรับอัตโนมัติและแจ้งเตือนผ่าน LINE Official Account (LINE OA) วพอ. ๒๕๖๙
  * รองรับทั้ง LINE Messaging API, LINE Webhook, Quick Reply, และ Flex Message
  */
+import { effectiveLineToken } from './_line.js';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -399,31 +400,7 @@ async function lookupStudentInfo(studentId, env) {
  * Get or automatically issue a valid LINE Channel Access Token
  */
 async function getEffectiveLineToken(env) {
-  if (env && env.LINE_CHANNEL_ACCESS_TOKEN) {
-    return env.LINE_CHANNEL_ACCESS_TOKEN;
-  }
-  const channelId = (env && env.LINE_CHANNEL_ID) ? env.LINE_CHANNEL_ID : '1654464250';
-  const channelSecret = (env && env.LINE_CHANNEL_SECRET) ? env.LINE_CHANNEL_SECRET : '';
-
-  try {
-    const params = new URLSearchParams();
-    params.append('grant_type', 'client_credentials');
-    params.append('client_id', channelId);
-    params.append('client_secret', channelSecret);
-
-    const res = await fetch('https://api.line.me/v2/oauth/accessToken', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: params.toString()
-    });
-    if (res.ok) {
-      const data = await res.json();
-      return data.access_token || '';
-    }
-  } catch (err) {
-    console.warn('Auto fetch LINE token error in webhook:', err);
-  }
-  return '';
+  return effectiveLineToken(env);
 }
 
 /**
