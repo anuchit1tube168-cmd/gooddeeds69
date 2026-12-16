@@ -437,7 +437,7 @@
             <div class="photo-section">
                 <div class="photo-title">รูปภาพ ณ วันทำกิจกรรม</div>
                 <div class="evidence-photo-wrapper">
-                    <img id="doc-evidence-img" src="510903.jpg" alt="รูปภาพหลักฐานกิจกรรม">
+                    <img id="doc-evidence-img" alt="รูปภาพหลักฐานกิจกรรม">
                 </div>
             </div>
 
@@ -446,7 +446,7 @@
 
     <script src="data/students_data.js?v=3591"></script>
     <script src="data/deeds_data.js?v=3591"></script>
-    <script src="app.js?v=20261211-scope"></script>
+    <script src="app.js?v=20261216-slip"></script>
     <script>
         function trimImageMargins(imgSrc, callback) {
             if (!imgSrc || typeof imgSrc !== 'string' || !imgSrc.startsWith('data:image')) {
@@ -695,7 +695,8 @@
 
                 document.getElementById('doc-hours').textContent = deed.hours || '-';
 
-                const approver = deed.approved_by || deed.approvedBy || deed.signer || deed.approver || 'อาจารย์ผู้รับรองการทำกิจกรรม';
+                const rawApprover = deed.approved_by || deed.approvedBy || deed.signer || deed.approver || '';
+                const approver = (App.approverDisplayName && App.approverDisplayName(rawApprover)) || rawApprover || 'อาจารย์ผู้รับรองการทำกิจกรรม';
                 document.getElementById('doc-approver-name').textContent = approver;
 
                 const rankEl = document.getElementById('doc-approver-rank');
@@ -726,9 +727,19 @@
                 }
 
                 const evidenceImg = document.getElementById('doc-evidence-img');
+                // ไม่มีรูปกิจกรรม → แจ้งชัดว่าไม่มีหลักฐาน (ห้ามใช้ตรา วพอ. แทนรูปกิจกรรม)
+                const showNoPhoto = () => {
+                    const w = evidenceImg.parentElement;
+                    if (!w) return;
+                    w.innerHTML = '<div style="padding:40px 16px;text-align:center;color:#b91c1c;font-weight:700;font-size:18px;border:2px dashed #b91c1c;border-radius:10px">ไม่พบรูปภาพกิจกรรมในระบบ<br><span style="font-weight:400;font-size:15px;color:#334155">นพอ. ต้องแนบรูปภาพที่ตนเองทำกิจกรรม (แก้ไขรายการแล้วแนบรูปใหม่) ก่อนพิมพ์ใบบันทึก</span></div>';
+                };
+                const sid = String(deed.student_id || deed.studentId || '');
+                const serverPhoto = deed.id && sid ? `/api/deed_photo?deedId=${encodeURIComponent(deed.id)}&studentId=${encodeURIComponent(sid)}` : '';
+                let triedServer = false;
                 evidenceImg.onerror = function() {
+                    if (!triedServer && serverPhoto && !String(this.src).includes('/api/deed_photo')) { triedServer = true; this.src = serverPhoto; return; }
                     this.onerror = null;
-                    this.src = '510903.jpg';
+                    showNoPhoto();
                 };
                 // ใช้รูปในเครื่องก่อน (ถ้ามี) ไม่งั้นใช้รูปที่เก็บบนเซิร์ฟเวอร์
                 const imgCandidates = [deed.imageData, deed.imageUrl, ...(deed.imageUrls || [])].filter(v => typeof v === 'string' && v);
@@ -742,8 +753,11 @@
                 } catch (_) {}
                 if (imgKey) {
                     evidenceImg.src = (typeof App !== 'undefined' && App.resolveImageUrl) ? App.resolveImageUrl(imgKey) : imgKey;
+                } else if (serverPhoto) {
+                    triedServer = true;
+                    evidenceImg.src = serverPhoto;
                 } else {
-                    evidenceImg.src = '510903.jpg';
+                    showNoPhoto();
                 }
             }
 

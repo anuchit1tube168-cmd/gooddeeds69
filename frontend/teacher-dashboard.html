@@ -549,7 +549,7 @@
       <div class="nav-user" style="display:flex; align-items:center; gap:10px;">
         <div class="avatar" id="teacher-avatar" style="font-size:1.3rem;">👨‍✈️</div>
         <div style="display:flex; flex-direction:column; align-items:flex-start; line-height:1.2;">
-          <span id="teacher-name" style="font-size:0.88rem; font-weight:600; color:var(--text-primary);">ร.อ.อนุชิต ทำจะดี (Bird)</span>
+          <span id="teacher-name" style="font-size:0.88rem; font-weight:600; color:var(--text-primary);">น.ต.อนุชิต ทำจะดี (Bird)</span>
           <span id="teacher-role-badge" style="font-size:0.72rem; color:var(--gold); background:rgba(201,162,39,0.15); padding:1px 6px; border-radius:4px; margin-top:2px;">อาจารย์ &amp; แอดมิน</span>
         </div>
         <button class="btn btn-outline btn-sm" onclick="App.logout()">ออก</button>
@@ -995,7 +995,7 @@
   <script src="data/carry_forward_data.js?v=20261106-live-v3"></script>
   <script src="data/deeds_data.js?v=20261106-live-v3"></script>
   <script src="data/app_settings.js?v=20261106-live-v3"></script>
-  <script src="app.js?v=20261211-scope"></script>
+  <script src="app.js?v=20261216-slip"></script>
   <script src="gateway-config.js?v=20260908"></script>
   <script src="gateway-client.js?v=20260922-v3-login"></script>
   <script src="liff-sdk.js?v=20261117-flicker"></script>
@@ -1059,7 +1059,7 @@
         if (App.isViewerOnly && App.isViewerOnly()) enterViewerMode();
         
         const teacherNameEl = document.getElementById('teacher-name');
-        if (teacherNameEl) teacherNameEl.textContent = teacher.name || teacher.username || 'ร.อ.อนุชิต ทำจะดี (Bird)';
+        if (teacherNameEl) teacherNameEl.textContent = teacher.name || teacher.username || 'น.ต.อนุชิต ทำจะดี (Bird)';
 
         const roleBadgeEl = document.getElementById('teacher-role-badge');
         if (roleBadgeEl) {
@@ -1226,7 +1226,7 @@
         hours: d.hours || 0,
         date: d.activityDate || '',
         desc: d.description || '',
-        appr: d.approver || 'ร.อ.อนุชิต ทำจะดี (Bird)',
+        appr: d.approver || 'น.ต.อนุชิต ทำจะดี (Bird)',
         status: d.status || 'pending'
       });
       const linkWrap = document.getElementById('sig-external-link-wrap');
@@ -1411,7 +1411,7 @@
 
       try {
         const u = App.getCurrentUser();
-        const approverName = (u && (u.name || u.username)) ? (u.name || u.username) : 'ร.อ.อนุชิต ทำจะดี (Bird)';
+        const approverName = (u && (u.name || u.username)) ? (u.name || u.username) : 'น.ต.อนุชิต ทำจะดี (Bird)';
         const sigDataUrl = sigCanvas.toDataURL('image/png');
         const sigKey = 'sig_' + deedId;
         App.saveImage(sigDataUrl, sigKey);
@@ -2035,7 +2035,7 @@
           hours: d.hours || 0,
           date: d.activityDate || '',
           desc: d.description || '',
-          appr: d.approver || 'ร.อ.อนุชิต ทำจะดี (Bird)',
+          appr: d.approver || 'น.ต.อนุชิต ทำจะดี (Bird)',
           status: d.status || 'pending'
         });
 
@@ -2077,7 +2077,7 @@
 
     async function quickApprove(studentId, deedId) {
       const u = App.getCurrentUser();
-      const approverName = (u && (u.name || u.username)) ? (u.name || u.username) : 'ร.อ.อนุชิต ทำจะดี (Bird)';
+      const approverName = (u && (u.name || u.username)) ? (u.name || u.username) : 'น.ต.อนุชิต ทำจะดี (Bird)';
       await App.updateDeedStatus(studentId, deedId, 'approved', approverName);
       showToast('✅ อนุมัติความดีเรียบร้อยแล้ว', 'success');
       loadData();
@@ -2111,7 +2111,7 @@
       }
       if (!confirm(`ต้องการอนุมัติรายการความดีทั้งหมด ${pendingDeeds.length} รายการ หรือไม่?`)) return;
       const u = App.getCurrentUser();
-      const approverName = (u && (u.name || u.username)) ? (u.name || u.username) : 'ร.อ.อนุชิต ทำจะดี (Bird)';
+      const approverName = (u && (u.name || u.username)) ? (u.name || u.username) : 'น.ต.อนุชิต ทำจะดี (Bird)';
       for (const d of pendingDeeds) {
         const sid = d.student?.student_id || d.studentId;
         await App.updateDeedStatus(sid, d.id, 'approved', approverName);
@@ -2135,7 +2135,7 @@
       if (!rejectTarget) return;
       const reason = document.getElementById('reject-reason').value.trim() || 'หลักฐานไม่ชัดเจนหรือไม่ตรงตามเกณฑ์';
       const u = App.getCurrentUser();
-      const approverName = (u && (u.name || u.username)) ? (u.name || u.username) : 'ร.อ.อนุชิต ทำจะดี (Bird)';
+      const approverName = (u && (u.name || u.username)) ? (u.name || u.username) : 'น.ต.อนุชิต ทำจะดี (Bird)';
       await App.updateDeedStatus(rejectTarget.studentId, rejectTarget.deedId, 'rejected', approverName, reason);
       closeRejectModal();
       showToast('❌ ปฏิเสธรายการความดีเรียบร้อยแล้ว', 'warning');

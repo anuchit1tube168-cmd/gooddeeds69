@@ -220,7 +220,7 @@ def send_line_via_gas_proxy(to_line_user_id, messages):
     """Retired proxy: never send a channel token to a raw GAS endpoint."""
     return False
 
-def notify_deed_status_line(student_id, deed, status, approver_name='ร.อ.อนุชิต ทำจะดี (Bird)', note=None):
+def notify_deed_status_line(student_id, deed, status, approver_name='น.ต.อนุชิต ทำจะดี (Bird)', note=None):
     """
     ส่งแจ้งเตือนผลการประเมินความดี (อนุมัติ/ปฏิเสธ) ไปยัง LINE ของ นพอ. ทันที
     """

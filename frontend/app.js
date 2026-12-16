@@ -558,7 +558,7 @@ const App = {
         if (['admin', 'administrator', 'แอดมิน', 'ผู้ดูแลระบบ', 'rtafnc', 'rtafnc_admin'].includes(u) || rawU.includes('ผู้ดูแลระบบ') || rawU.includes('แอดมิน')) {
             matchedStaff = { username: 'admin', name: 'ผู้ดูแลระบบ (Admin)', role: 'admin', isTeacher: true, isAdmin: true };
         } else if (['anuchit', 'bird', 'เบิร์ด', 'อนุชิต'].includes(u) || rawU.includes('อนุชิต') || rawU.includes('Bird') || rawU.includes('bird')) {
-            matchedStaff = { username: 'anuchit', name: 'ร.อ.อนุชิต ทำจะดี (Bird)', role: 'admin', isTeacher: true, isAdmin: true };
+            matchedStaff = { username: 'anuchit', name: 'น.ต.อนุชิต ทำจะดี (Bird)', role: 'admin', isTeacher: true, isAdmin: true };
         } else if (['teacher', 'อาจารย์', 'อาจารย์ผู้ตรวจ', 'ครู', 'staff', 'เจ้าหน้าที่'].includes(u)) {
             matchedStaff = { username: 'teacher', name: 'อาจารย์ผู้ตรวจประเมิน', role: 'teacher', isTeacher: true, isAdmin: false };
         } else {
@@ -1193,7 +1193,7 @@ const App = {
             submittedAt: new Date().toISOString(),
             approvedBy: null,
             approvedAt: null,
-            approver: deed.approver || deed.signer || deed.approved_by || 'ร.อ.อนุชิต ทำจะดี (Bird)',
+            approver: deed.approver || deed.signer || deed.approved_by || 'น.ต.อนุชิต ทำจะดี (Bird)',
             approved_by: deed.approved_by || deed.approver || null,
             rejectReason: null,
             note: deed.note || '',
@@ -1437,7 +1437,15 @@ const App = {
         } catch (_) { return null; }
     },
 
+    // ชื่อผู้อนุมัติที่แสดงในใบบันทึก: บัญชีแอดมิน/AGis = น.ต.อนุชิต ทำจะดี (ผู้อนุมัติจริง)
+    approverDisplayName(name) {
+        const n = String(name || '').trim();
+        if (!n) return '';
+        if (/^(agis|admin)$/i.test(n) || /ผู้ดูแลระบบ|อนุชิต|bird/i.test(n)) return 'น.ต.อนุชิต ทำจะดี';
+        return n;
+    },
     async updateDeedStatus(studentId, deedId, status, teacherName, rejectReason = '', deedData = null) {
+        teacherName = this.approverDisplayName(teacherName) || teacherName;
         const deeds = this.getDeeds(studentId);
         let deed = deeds.find(d => String(d.id) === String(deedId));
         if (!deed) {
@@ -1768,7 +1776,7 @@ const App = {
 
                 <div>
                     <label style="display:block;font-size:0.82rem;font-weight:600;color:#cbd5e1;margin-bottom:4px;">👨‍🏫 อาจารย์ผู้ตรวจประเมิน</label>
-                    <input type="text" id="edit-deed-approver" value="${(deed.approver || deed.approved_by || 'ร.อ.อนุชิต ทำจะดี (Bird)').replace(/"/g, '&quot;')}" style="width:100%;padding:10px;border-radius:8px;background:#1e293b;border:1px solid rgba(255,255,255,0.15);color:#fff;font-size:0.9rem;">
+                    <input type="text" id="edit-deed-approver" value="${(deed.approver || deed.approved_by || 'น.ต.อนุชิต ทำจะดี (Bird)').replace(/"/g, '&quot;')}" style="width:100%;padding:10px;border-radius:8px;background:#1e293b;border:1px solid rgba(255,255,255,0.15);color:#fff;font-size:0.9rem;">
                 </div>
 
                 <div style="display:flex;gap:10px;margin-top:12px;justify-content:flex-end;">
@@ -2876,7 +2884,7 @@ const App = {
         ];
         const plainMsg = msgLines.join('\n');
 
-        const reqApprover = deed.approver || deed.approved_by || deed.approvedBy || 'ร.อ.อนุชิต ทำจะดี (Bird)';
+        const reqApprover = deed.approver || deed.approved_by || deed.approvedBy || 'น.ต.อนุชิต ทำจะดี (Bird)';
         const htmlMsg = [
             `🔔 <b>แจ้งเตือนการขออนุมัติความดี</b>`,
             `━━━━━━━━━━━━━━━━━━━━━━━`,

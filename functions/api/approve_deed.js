@@ -52,7 +52,7 @@ export async function onRequestPost(context) {
   const studentId = String(body.studentId || body.student_id || '').trim();
   const deedId = String(body.deedId || body.id || '').trim();
   const status = String(body.status || 'approved').trim();
-  const teacherName = String(body.teacherName || body.approvedBy || 'ร.อ.อนุชิต ทำจะดี (Bird)').trim();
+  const teacherName = String(body.teacherName || body.approvedBy || 'น.ต.อนุชิต ทำจะดี (Bird)').trim();
   const rejectReason = String(body.rejectReason || '').trim();
   const studentName = String(body.studentName || body.student_name || body.name || '').trim();
 

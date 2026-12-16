@@ -87,7 +87,7 @@ export async function onRequestPost(context) {
   const description = String(rawDeed.description || rawDeed.title || '').trim();
   const activityDate = String(rawDeed.activityDate || rawDeed.event_date || '').trim();
   const location = String(rawDeed.location || rawDeed.note || 'วิทยาลัยพยาบาลทหารอากาศ').trim();
-  const approver = String(rawDeed.approver || rawDeed.approved_by || rawDeed.signer || 'ร.อ.อนุชิต ทำจะดี (Bird)').trim();
+  const approver = String(rawDeed.approver || rawDeed.approved_by || rawDeed.signer || 'น.ต.อนุชิต ทำจะดี (Bird)').trim();
   const deedId = String(rawDeed.id || ('deed_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6))).trim();
   const imageUrl = rawDeed.imageUrl || (rawDeed.imageUrls && rawDeed.imageUrls[0]) || '';
   const slipImage = body.slipImage || rawDeed.slipImage || '';

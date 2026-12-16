@@ -119,7 +119,7 @@ export async function onRequestPost(context) {
   const activityDate = deed.activityDate || deed.event_date || new Date().toISOString().split('T')[0];
   const description = deed.description || deed.title || '-';
   const location = deed.location || deed.note || 'วิทยาลัยพยาบาลทหารอากาศ';
-  const approver = deed.approver || deed.approved_by || deed.signer || 'ร.อ.อนุชิต ทำจะดี (Bird)';
+  const approver = deed.approver || deed.approved_by || deed.signer || 'น.ต.อนุชิต ทำจะดี (Bird)';
 
   const baseUrl = (env && env.APP_URL) ? env.APP_URL : 'https://rtafnc-gooddeeds.pages.dev';
   const qParams = new URLSearchParams({

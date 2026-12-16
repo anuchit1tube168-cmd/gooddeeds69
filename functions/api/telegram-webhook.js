@@ -74,7 +74,7 @@ export async function onRequestPost(context) {
     const msgId = msg.message_id;
 
     const fromUser = cq.from || {};
-    let approverName = 'ร.อ.อนุชิต ทำจะดี (Bird)';
+    let approverName = 'น.ต.อนุชิต ทำจะดี (Bird)';
     if (fromUser.first_name) {
       const uName = `${fromUser.first_name} ${fromUser.last_name || ''}`.trim();
       if (uName) approverName = uName;

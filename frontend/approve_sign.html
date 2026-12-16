@@ -323,7 +323,7 @@
 
         <div style="font-size:0.85rem; color:#94a3b8; margin-bottom:4px;">🖼️ ภาพถ่ายหลักฐานที่แนบ:</div>
         <div class="photo-preview">
-            <img id="evidence-img" src="510903.jpg" alt="หลักฐาน">
+            <img id="evidence-img" alt="หลักฐาน">
         </div>
 
         <!-- Approver Role & Name Selection -->
@@ -344,7 +344,7 @@
             <!-- Panel 1: Teacher (อาจารย์ วพอ.) -->
             <div id="panel-teacher" class="role-panel">
                 <select id="approver-select" class="approver-input" style="margin-bottom:8px; cursor:pointer;" onchange="onSelectApprover(this.value)">
-                    <option value="ร.อ.อนุชิต ทำจะดี" selected>⭐ ร.อ.อนุชิต ทำจะดี (Bird) — อาจารย์ผู้ตรวจ &amp; แอดมิน</option>
+                    <option value="น.ต.อนุชิต ทำจะดี" selected>⭐ น.ต.อนุชิต ทำจะดี (Bird) — อาจารย์ผู้ตรวจ &amp; แอดมิน</option>
                     <option value="">-- หรือเลือกรายชื่ออาจารย์ผู้ตรวจประเมินท่านอื่น (๗๒ ท่าน) --</option>
                     <option value="น.อ.หญิง วัลลภา อันดารา">1. น.อ.หญิง วัลลภา อันดารา</option>
                     <option value="น.อ.หญิง ชนิตา อมรรัตนธาดา">2. น.อ.หญิง ชนิตา อมรรัตนธาดา</option>
@@ -380,7 +380,7 @@
                     <option value="น.ต.หญิง กิตติยา มหาวิริโยทัย">32. น.ต.หญิง กิตติยา มหาวิริโยทัย</option>
                     <option value="น.ต.หญิง ขนิษฐา ทองวนานนท์">33. น.ต.หญิง ขนิษฐา ทองวนานนท์</option>
                     <option value="ร.อ.หญิง ขนัฏฐา นาดี">34. ร.อ.หญิง ขนัฏฐา นาดี</option>
-                    <option value="ร.อ.อนุชิต ทำจะดี">35. ร.อ.อนุชิต ทำจะดี</option>
+                    <option value="น.ต.อนุชิต ทำจะดี">35. น.ต.อนุชิต ทำจะดี</option>
                     <option value="ร.อ.หญิง ฐานิตา พึ่งฉิ่ง">36. ร.อ.หญิง ฐานิตา พึ่งฉิ่ง</option>
                     <option value="ร.อ.หญิง เบญญาดา บุรีรัตน์">37. ร.อ.หญิง เบญญาดา บุรีรัตน์</option>
                     <option value="ร.อ.หญิง วิชยา พรหมสาขา ณ สกลนคร">38. ร.อ.หญิง วิชยา พรหมสาขา ณ สกลนคร</option>
@@ -478,7 +478,7 @@
 
     <script src="data/teachers_data.js?v=3593"></script>
     <script src="data/students_data.js?v=3593"></script>
-    <script src="app.js?v=20261211-scope"></script>
+    <script src="app.js?v=20261216-slip"></script>
     <script>
         // Purge legacy stored signatures to strictly enforce RTAFNC Live Signature Policy
         try {
@@ -936,15 +936,25 @@
 
                 // Evidence Photo
                 const evidenceImg = document.getElementById('evidence-img');
+                // ไม่มีรูปกิจกรรม → บอกผู้ตรวจชัด ๆ (ไม่ใช้ตรา วพอ. แทน เพื่อไม่ให้เข้าใจผิดว่ามีหลักฐาน)
+                const noPhoto = () => {
+                    const w = evidenceImg.parentElement; if (!w) return;
+                    w.innerHTML = '<div style="padding:28px 12px;text-align:center;color:#b91c1c;font-weight:700;border:2px dashed #b91c1c;border-radius:10px">⚠️ ไม่พบรูปภาพกิจกรรม — ไม่มีหลักฐานแนบ</div>';
+                };
+                const sidP = String(currentDeed.student_id || currentDeed.studentId || '');
+                const serverPhoto = currentDeed.id && sidP ? `/api/deed_photo?deedId=${encodeURIComponent(currentDeed.id)}&studentId=${encodeURIComponent(sidP)}` : '';
+                let triedServer = false;
                 evidenceImg.onerror = function() {
-                    this.onerror = null;
-                    this.src = '510903.jpg';
+                    if (!triedServer && serverPhoto && !String(this.src).includes('/api/deed_photo')) { triedServer = true; this.src = serverPhoto; return; }
+                    this.onerror = null; noPhoto();
                 };
                 const imgKey = currentDeed.imageUrl || currentDeed.imageData || (currentDeed.imageUrls && currentDeed.imageUrls[0]) || '';
                 if (imgKey) {
                     evidenceImg.src = (typeof App !== 'undefined' && App.resolveImageUrl) ? App.resolveImageUrl(imgKey) : imgKey;
+                } else if (serverPhoto) {
+                    triedServer = true; evidenceImg.src = serverPhoto;
                 } else {
-                    evidenceImg.src = '510903.jpg';
+                    noPhoto();
                 }
 
                 // Approver Name & Role detection
@@ -970,7 +980,7 @@
                     const approverInput = document.getElementById('approver-name');
                     const select = document.getElementById('approver-select');
                     const u = (typeof App !== 'undefined' && App.getCurrentUser) ? App.getCurrentUser() : null;
-                    const defaultName = (u && (u.name || u.username)) ? (u.name || u.username) : 'ร.อ.อนุชิต ทำจะดี';
+                    const defaultName = (u && (u.name || u.username)) ? (u.name || u.username) : 'น.ต.อนุชิต ทำจะดี';
                     if (approverInput) approverInput.value = defaultName;
                     if (select) {
                         const opt = [...select.options].find(o => o.value.includes('อนุชิต') || o.value.trim() === defaultName.trim());
