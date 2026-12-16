@@ -3056,9 +3056,21 @@ const App = {
             const synced = new Set(Storage.get(doneKey) || []);
             const local = Storage.get('deeds_' + sid) || [];
             const todo = local.filter(d => d && d.id && !synced.has(String(d.id)) && (!onlyDeedId || String(d.id) === String(onlyDeedId)))
-                .map(d => ({ id: String(d.id), img: [d.imageData, d.imageUrl, ...(d.imageUrls || [])].find(v => typeof v === 'string' && v.startsWith('data:image')) }))
+                .map(d => {
+                    // แอปรุ่นเก่าเก็บรูปเป็น key "img_…" ในเครื่อง ไม่ใช่ data:image ในรายการ → ต้องแปลง key เป็นรูปก่อนส่งขึ้น
+                    const cands = [d.imageData, d.imageUrl, ...(d.imageUrls || [])].filter(v => typeof v === 'string' && v);
+                    let img = cands.find(v => v.startsWith('data:image'));
+                    if (!img) {
+                        for (const k of cands) {
+                            if (k.startsWith('/') || k.startsWith('http')) continue;
+                            const v = this.getImage(k);
+                            if (typeof v === 'string' && v.startsWith('data:image')) { img = v; break; }
+                        }
+                    }
+                    return { id: String(d.id), img };
+                })
                 .filter(x => x.img)
-                .slice(0, 5);
+                .slice(0, 30);
             for (const t of todo) {
                 try {
                     const res = await fetch('/api/deed_photo', {

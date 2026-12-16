@@ -446,7 +446,7 @@
 
     <script src="data/students_data.js?v=3591"></script>
     <script src="data/deeds_data.js?v=3591"></script>
-    <script src="app.js?v=20261216-slip"></script>
+    <script src="app.js?v=20261216-photo"></script>
     <script>
         function trimImageMargins(imgSrc, callback) {
             if (!imgSrc || typeof imgSrc !== 'string' || !imgSrc.startsWith('data:image')) {
@@ -747,7 +747,7 @@
                 // รูปที่มีแค่ในเครื่องนี้ → ส่งขึ้นเซิร์ฟเวอร์ (เฉพาะเจ้าของรายการ)
                 try {
                     const me = App.getCurrentUser && App.getCurrentUser();
-                    if (me && String(me.student_id) === String(deed.student_id || deed.studentId) && imgKey.startsWith('data:image')) {
+                    if (me && String(me.student_id) === String(deed.student_id || deed.studentId) && imgKey && !imgKey.startsWith('/api/') && !imgKey.startsWith('http')) {
                         App.backfillDeedPhotos(me.student_id, deed.id);
                     }
                 } catch (_) {}
