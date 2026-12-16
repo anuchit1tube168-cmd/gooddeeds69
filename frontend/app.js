@@ -181,6 +181,63 @@ function clearAuthCookie(name) {
     document.cookie = `gooddeeds_${name}=; path=/; max-age=0; SameSite=Lax`;
 }
 
+// ==================== STUDENT STATUS (ลาออก/พ้นสภาพ/พักการศึกษา) ====================
+// สถานะมาจาก students_data.js (ใส่ตอน deploy จากรายชื่อส่วนตัว data/private/) และแคชไว้ในเครื่อง
+// คนที่มีสถานะไม่นับในรายชื่อ/สรุปชั่วโมง/อันดับ แต่ข้อมูลความดีเดิมยังอยู่ครบ (ค้นด้วยรหัสยังเจอ)
+const INACTIVE_STATUS_KEY = 'gooddeeds_student_status';
+function loadInactiveStatus() {
+    const map = {};
+    try {
+        const saved = typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem(INACTIVE_STATUS_KEY) || 'null') : null;
+        if (saved && typeof saved === 'object') Object.assign(map, saved);
+    } catch (_) {}
+    // ไฟล์ที่ deploy มาล่าสุดเป็นข้อมูลจริง → แทนที่ค่าที่แคชไว้
+    if (typeof STUDENTS_DATA !== 'undefined' && Array.isArray(STUDENTS_DATA) && STUDENTS_DATA.some(s => s && 'student_id' in s)) {
+        const fresh = {};
+        STUDENTS_DATA.forEach(s => { if (s && s.status && /^\d{7}$/.test(String(s.student_id))) fresh[String(s.student_id)] = String(s.status); });
+        if (STUDENTS_DATA.length > 50) {
+            Object.keys(map).forEach(k => delete map[k]);
+            Object.assign(map, fresh);
+            try { localStorage.setItem(INACTIVE_STATUS_KEY, JSON.stringify(map)); } catch (_) {}
+        } else Object.assign(map, fresh);
+    }
+    return map;
+}
+const STUDENT_STATUS = loadInactiveStatus();
+globalThis.STUDENT_STATUS = STUDENT_STATUS;
+globalThis.INACTIVE_STUDENTS = [];
+// แยกคนที่มีสถานะออกจากรายชื่อที่ใช้งาน เก็บไว้ใน INACTIVE_STUDENTS (ใช้ค้นชื่อของรายการเก่า)
+function splitActiveStudents(list) {
+    if (!Array.isArray(list)) return list;
+    const active = [];
+    const inactive = [];
+    list.forEach(s => {
+        const st = s && (s.status || STUDENT_STATUS[String(s.student_id)]);
+        if (st) inactive.push({ ...s, status: st }); else active.push(s);
+    });
+    if (inactive.length) {
+        const byId = new Map((globalThis.INACTIVE_STUDENTS || []).map(s => [String(s.student_id), s]));
+        inactive.forEach(s => byId.set(String(s.student_id), s));
+        globalThis.INACTIVE_STUDENTS = [...byId.values()];
+    }
+    return active;
+}
+function setStudentsData(list) {
+    const active = splitActiveStudents(list);
+    // students_data.js ประกาศ const STUDENTS_DATA → กำหนดค่าใหม่ไม่ได้ ต้องแก้อาร์เรย์เดิมแทน
+    // ไม่งั้นโค้ดที่อ้างชื่อ STUDENTS_DATA ตรง ๆ จะยังเห็นรายชื่อเก่า
+    try {
+        if (typeof STUDENTS_DATA !== 'undefined' && Array.isArray(STUDENTS_DATA)) {
+            STUDENTS_DATA.splice(0, STUDENTS_DATA.length, ...active);
+            return STUDENTS_DATA;
+        }
+    } catch (_) {}
+    if (typeof window !== 'undefined') window.STUDENTS_DATA = active;
+    globalThis.STUDENTS_DATA = active;
+    return active;
+}
+if (typeof STUDENTS_DATA !== 'undefined' && Array.isArray(STUDENTS_DATA)) setStudentsData(STUDENTS_DATA);
+
 // ==================== PDPA COMPLIANT STUDENT DATA SYNC ====================
 // Restore cached students immediately for instant zero-latency startup
 (function initCachedStudents() {
@@ -190,8 +247,7 @@ function clearAuthCookie(name) {
             if (cached) {
                 const list = JSON.parse(cached);
                 if (Array.isArray(list) && list.length > 0) {
-                    window.STUDENTS_DATA = list;
-                    globalThis.STUDENTS_DATA = list;
+                    setStudentsData(list);
                 }
             }
         }
@@ -207,10 +263,9 @@ async function syncStudentsFromCloud() {
         if (resp.ok) {
             const list = await resp.json();
             if (Array.isArray(list) && list.length > 0) {
-                window.STUDENTS_DATA = list;
-                globalThis.STUDENTS_DATA = list;
+                const active = setStudentsData(list);
                 if (typeof localStorage !== 'undefined') {
-                    localStorage.setItem('gooddeeds_cached_students', JSON.stringify(list));
+                    localStorage.setItem('gooddeeds_cached_students', JSON.stringify(active));
                 }
                 if (typeof window !== 'undefined') {
                     window.dispatchEvent(new CustomEvent('students_loaded', { detail: list }));
@@ -264,14 +319,13 @@ const App = {
                 try {
                     const list = JSON.parse(cached);
                     if (Array.isArray(list) && list.length > 0) {
-                        students = list;
-                        window.STUDENTS_DATA = list;
-                        globalThis.STUDENTS_DATA = list;
+                        students = setStudentsData(list);
                     }
                 } catch (e) {}
             }
         }
-        let found = students.find(s => String(s.student_id) === clean || String(s.student_id) === String(studentId).trim());
+        let found = students.find(s => String(s.student_id) === clean || String(s.student_id) === String(studentId).trim())
+            || (globalThis.INACTIVE_STUDENTS || []).find(s => String(s.student_id) === clean);
         if (found) {
             if (!found.no) found.no = calculateCohortNo(clean);
             return found;
@@ -381,9 +435,7 @@ const App = {
                 try {
                     const list = JSON.parse(cached);
                     if (Array.isArray(list) && list.length > 0) {
-                        students = list;
-                        window.STUDENTS_DATA = list;
-                        globalThis.STUDENTS_DATA = list;
+                        students = setStudentsData(list);
                     }
                 } catch (e) {}
             }
@@ -2250,8 +2302,7 @@ const App = {
                 if (cached) {
                     const list = JSON.parse(cached);
                     if (Array.isArray(list) && list.length > 0) {
-                        window.STUDENTS_DATA = list;
-                        globalThis.STUDENTS_DATA = list;
+                        setStudentsData(list);
                         window.dispatchEvent(new CustomEvent('students_loaded', { detail: list }));
                     }
                 }
@@ -2268,8 +2319,7 @@ const App = {
                 if (resp.ok) {
                     const list = await resp.json();
                     if (Array.isArray(list) && list.length > 0) {
-                        window.STUDENTS_DATA = list;
-                        globalThis.STUDENTS_DATA = list;
+                        setStudentsData(list);
                         if (typeof localStorage !== 'undefined') {
                             localStorage.setItem('gooddeeds_cached_students', JSON.stringify(list));
                         }
@@ -2289,8 +2339,7 @@ const App = {
             if (resp.ok) {
                 const list = await resp.json();
                 if (Array.isArray(list) && list.length > 0) {
-                    window.STUDENTS_DATA = list;
-                    globalThis.STUDENTS_DATA = list;
+                    setStudentsData(list);
                     if (typeof localStorage !== 'undefined') {
                         localStorage.setItem('gooddeeds_cached_students', JSON.stringify(list));
                     }
@@ -2308,8 +2357,7 @@ const App = {
                 if (resp.ok) {
                     const list = await resp.json();
                     if (Array.isArray(list) && list.length > 0) {
-                        window.STUDENTS_DATA = list;
-                        globalThis.STUDENTS_DATA = list;
+                        setStudentsData(list);
                         if (typeof localStorage !== 'undefined') {
                             localStorage.setItem('gooddeeds_cached_students', JSON.stringify(list));
                         }
@@ -2338,9 +2386,7 @@ const App = {
                 try {
                     const list = JSON.parse(cached);
                     if (Array.isArray(list) && list.length > 0) {
-                        students = list;
-                        window.STUDENTS_DATA = list;
-                        globalThis.STUDENTS_DATA = list;
+                        students = setStudentsData(list);
                     }
                 } catch (e) {}
             }
@@ -2360,9 +2406,7 @@ const App = {
                 try {
                     const list = JSON.parse(cached);
                     if (Array.isArray(list) && list.length > 0) {
-                        students = list;
-                        window.STUDENTS_DATA = list;
-                        globalThis.STUDENTS_DATA = list;
+                        students = setStudentsData(list);
                     }
                 } catch (e) {}
             }

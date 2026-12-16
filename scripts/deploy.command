@@ -9,6 +9,7 @@ fail() { printf '\n❌ %s\n' "$1"; exit 1; }
 
 line "1/6 ตัดข้อมูลส่วนตัวออกจากไฟล์ที่ขึ้นเว็บ"
 python3 scripts/strip_public_student_pii.py || fail "ตัดข้อมูลส่วนตัวไม่สำเร็จ — หยุด deploy"
+python3 scripts/apply_student_status.py || fail "ใส่สถานะนักเรียน (ลาออก) ไม่สำเร็จ — หยุด deploy"
 python3 scripts/build_sop_html.py || fail "สร้างหน้า SOP ไม่สำเร็จ"
 
 line "2/6 ทดสอบระบบ"
